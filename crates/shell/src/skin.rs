@@ -23,6 +23,8 @@ pub enum Pattern {
     Rails,
     Coins,
     Knit,
+    Brick,
+    Grass,
 }
 
 /// What the stage puts on the scene and keeps moving.
@@ -37,6 +39,8 @@ pub enum Kind {
     Train,
     Tet,
     Sweater,
+    OldTown,
+    RiceField,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -107,6 +111,8 @@ pub fn named(name: &str) -> Option<Skin> {
         "cafe" => Skin { body: (rgb(0x4a3426), rgb(0x2f2018)), tone: rgb(0x1e120a), pattern: Pattern::Wood, stage: Some(Kind::Cafe), ..NONE },
         "train" => Skin { body: (rgb(0x35557a), rgb(0x233a58)), tone: rgb(0xdfe8f2), pattern: Pattern::Rails, stage: Some(Kind::Train), ..NONE },
         "tet" => Skin { body: (rgb(0xb3121a), rgb(0x7a0c12)), tone: rgb(0xffd36b), pattern: Pattern::Coins, stage: Some(Kind::Tet), ..NONE },
+        "oldtown" => Skin { body: (rgb(0x6b3b33), rgb(0x4a2824)), tone: rgb(0xffffff), pattern: Pattern::Brick, stage: Some(Kind::OldTown), ..NONE },
+        "ricefield" => Skin { body: (rgb(0x3b7a45), rgb(0x2a5a35)), tone: rgb(0xe6f5c0), pattern: Pattern::Grass, stage: Some(Kind::RiceField), ..NONE },
         "sweater" => Skin { body: (rgb(0x8e1f2b), rgb(0x65141e)), tone: rgb(0xfff1d6), pattern: Pattern::Knit, stage: Some(Kind::Sweater), ..NONE },
         _ => return None,
     })
@@ -150,6 +156,8 @@ pub fn body(p: &Painter, s: &Skin) {
         Pattern::Rails => rails(p, &a, s.tone),
         Pattern::Coins => coins(p, &a, s.tone),
         Pattern::Knit => knit(p, &a, s.tone),
+        Pattern::Brick => brick(p, &a, &mut rng),
+        Pattern::Grass => grass(p, &a, &mut rng, s.tone),
     }
     p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(if s.pattern == Pattern::Tile { 0.5 } else { 0.12 }));
 }
@@ -667,6 +675,160 @@ pub fn sweater(p: &Painter) {
     }
 }
 
+// ----- pixel art ------------------------------------------------------------------------------------------------
+
+/// One pixel of pixel art, in units: a whole number of pixels of the screen, so that its edges are sharp at any scaling.
+pub fn pixel(scale: f32) -> f32 {
+    (2.0 * scale).round().max(1.0) / scale
+}
+
+/// Draw rows of characters as pixels. A space, or a character the palette does not know, is left empty.
+fn art(p: &Painter, x: f32, y: f32, rows: &[&str], pal: &[(char, Color)]) {
+    let u = pixel(p.scale);
+    for (j, row) in rows.iter().enumerate() {
+        for (i, ch) in row.chars().enumerate() {
+            if let Some((_, c)) = pal.iter().find(|(k, _)| *k == ch) {
+                p.fill(rect(x + i as f32 * u, y + j as f32 * u, u, u), 0.0, *c);
+            }
+        }
+    }
+}
+
+/// How big a picture of these rows is, in units.
+pub fn art_size(rows: &[&str], scale: f32) -> (f32, f32) {
+    let u = pixel(scale);
+    (rows.iter().map(|r| r.chars().count()).max().unwrap_or(0) as f32 * u, rows.len() as f32 * u)
+}
+
+const HOUSE: &[&str] = &[
+    "....RRRR....",
+    "...RRRRRR...",
+    "..RRRRRRRR..",
+    ".RRRRRRRRRR.",
+    "RRRRRRRRRRRR",
+    "DDDDDDDDDDDD",
+    "WWWWWWWWWWWW",
+    "WSSWWWWWWSSW",
+    "WSSWWYYWWSSW",
+    "WWWWWYYWWWWW",
+    "WWWWWWWWWWWW",
+    "WLWWWWWWWWLW",
+    "WWWWWWWWWWWW",
+    "WWWWDDDDWWWW",
+    "WWWWDDKDWWWW",
+    "WWWWDDDDWWWW",
+];
+const TREE: &[&str] = &["..GGG..", ".GGGGG.", "GGGGGGG", "GGGGGGG", ".GGGGG.", "...T...", "...T...", "...T..."];
+pub const BIKE: &[&str] = &["....HH........", "...HHHH.......", "..HHHHHH......", "....SS........", "...BBBB.rr....", "...BBBBBrr....", "..MMMMMMMM....", ".WWMMMMMMMWW..", "WKKW....WKKW.."];
+pub const BUFFALO: &[&str] = &["........K.K...", "..GGGGGGGGGGK.", ".GGGGGGGGGGGGG", ".GGGGGGGGGGGGG", ".GGGGGGGGGGGG.", ".GG.GG..GG.GG.", ".GG.GG..GG.GG.", ".KK.KK..KK.KK."];
+pub const FARMER: &[&str] = &["..HH..", ".HHHH.", "HHHHHH", "..SS..", ".BBBB.", ".BBBB.", "..BB..", "..PP..", "..PP..", "..PP.."];
+pub const EGRET: &[&str] = &["..W...W..", ".WWW.WWW.", "WWWWWWWWW", "...WWW..."];
+pub const PIXEL_CLOUD: &[&str] = &["....WWWW........", "..WWWWWWWW.WWW..", ".WWWWWWWWWWWWWW.", "WWWWWWWWWWWWWWWW"];
+
+pub fn bike(p: &Painter) {
+    let pal = [('H', rgb(0xe9d8a6)), ('S', rgb(0xf0c8a0)), ('B', rgb(0x2a6fb8)), ('r', rgb(0xd9232d)), ('M', rgb(0xc0392b)), ('W', rgb(0x222222)), ('K', rgb(0x9a9a9a))];
+    art(p, 0.0, 0.0, BIKE, &pal);
+}
+pub fn buffalo(p: &Painter) {
+    art(p, 0.0, 0.0, BUFFALO, &[('G', rgb(0x4a4a52)), ('K', rgb(0x2a2a30))]);
+}
+pub fn farmer(p: &Painter) {
+    art(p, 0.0, 0.0, FARMER, &[('H', rgb(0xe9d8a6)), ('S', rgb(0xf0c8a0)), ('B', rgb(0x6b4a22)), ('P', rgb(0x2a2a30))]);
+}
+pub fn egret(p: &Painter) {
+    art(p, 0.0, 0.0, EGRET, &[('W', Color::WHITE)]);
+}
+pub fn pixel_cloud(p: &Painter) {
+    art(p, 0.0, 0.0, PIXEL_CLOUD, &[('W', Color::WHITE.alpha(0.85))]);
+}
+
+/// Shophouses side by side with tiled roofs, now and then a tree, in the evening light.
+pub fn old_town(p: &Painter) {
+    let (a, u) = (p.area(), pixel(p.scale));
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xffb36b).alpha(0.0)), (1.0, rgb(0xffb36b).alpha(0.22))], false);
+    let mut rng = Rng(0x01d7_0f11);
+    let walls = [0xf2d16b, 0xe8a0a0, 0x8cc6c0, 0xf4e8c8, 0xd9b38c];
+    let (mut x, mut k) = (0.0, 0);
+    while x < a.w {
+        let wall = rgb(walls[(rng.next() * walls.len() as f32) as usize % walls.len()]);
+        let pal = [('R', rgb(0xb5502f)), ('D', rgb(0x4a2f27)), ('W', wall), ('S', rgb(0x4aa3c9)), ('Y', rgb(0xf2c230)), ('L', rgb(0xd9232d)), ('K', rgb(0xf2c230))];
+        art(p, x, a.h - 16.0 * u, HOUSE, &pal);
+        x += 12.0 * u;
+        k += 1;
+        if k % 4 == 0 {
+            art(p, x, a.h - 8.0 * u, TREE, &[('G', rgb(0x2f7d4f)), ('T', rgb(0x5a3a22))]);
+            x += 8.0 * u;
+        }
+    }
+}
+
+/// A sun made of squares, blue hills and terraces of rice in steps.
+pub fn rice(p: &Painter) {
+    let (a, u) = (p.area(), pixel(p.scale));
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xcfe8ff).alpha(0.0)), (1.0, rgb(0xcfe8ff).alpha(0.25))], false);
+    let (cx, cy) = ((a.w * 0.78 / u).round() * u, 9.0 * u);
+    for j in -6_i32..=6 {
+        for i in -6_i32..=6 {
+            let d = i * i + j * j;
+            if d <= 25 {
+                p.fill(rect(cx + i as f32 * u, cy + j as f32 * u, u, u), 0.0, rgb(0xffe27a));
+            } else if d <= 36 {
+                p.fill(rect(cx + i as f32 * u, cy + j as f32 * u, u, u), 0.0, rgb(0xffe27a).alpha(0.3));
+            }
+        }
+    }
+    let cols = (a.w / u) as i32 + 1;
+    for col in 0..cols {
+        let c = col as f32;
+        let hills = 6 + ((c * 0.045).sin() * 2.0 + (c * 0.13).sin()).round() as i32;
+        p.fill(rect(c * u, a.h - hills as f32 * u, u, hills as f32 * u), 0.0, rgb(0x6f8fb0));
+        // Terraces: the edge of each is a lighter row on top of a darker field.
+        let terraces = 3 + ((c * 0.07 + 1.0).sin() * 1.5).round() as i32;
+        let top = a.h - terraces as f32 * u;
+        p.fill(rect(c * u, top, u, terraces as f32 * u), 0.0, rgb(0x4e9a3e));
+        p.fill(rect(c * u, top, u, u), 0.0, rgb(0x9ad06a));
+        if terraces > 2 {
+            p.fill(rect(c * u, top + 2.0 * u, u, u), 0.0, rgb(0x5fae4a));
+        }
+    }
+}
+
+/// Bricks of the street, three pixels high and six long, each a shade of its own.
+fn brick(p: &Painter, a: &Rect, rng: &mut Rng) {
+    let u = pixel(p.scale);
+    let shades = [rgb(0x6b3b33), rgb(0x5e332d), rgb(0x73423a), rgb(0x7a4a40)];
+    p.fill(*a, 0.0, rgb(0x3f221e));
+    let (mut y, mut row) = (0.0, 0);
+    while y < a.h {
+        let mut x = if row % 2 == 0 { 0.0 } else { -3.0 * u };
+        while x < a.w {
+            p.fill(rect(x + u, y + u, 5.0 * u, 2.0 * u), 0.0, shades[(rng.next() * shades.len() as f32) as usize % shades.len()]);
+            x += 6.0 * u;
+        }
+        y += 3.0 * u;
+        row += 1;
+    }
+}
+
+/// Grass in pixels: a lighter or darker square here and there, and a yellow flower now and then.
+fn grass(p: &Painter, a: &Rect, rng: &mut Rng, light: Color) {
+    let u = pixel(p.scale);
+    let (cols, rows) = ((a.w / u) as i32 + 1, (a.h / u) as i32 + 1);
+    for j in 0..rows {
+        for i in 0..cols {
+            let r = rng.next();
+            let (x, y) = (i as f32 * u, j as f32 * u);
+            if r < 0.02 {
+                p.fill(rect(x, y, u, u), 0.0, rgb(0xf2c230));
+            } else if r < 0.14 {
+                p.fill(rect(x, y, u, u), 0.0, light.alpha(0.16));
+            } else if r < 0.26 {
+                p.fill(rect(x, y, u, u), 0.0, Color::BLACK.alpha(0.1));
+            }
+        }
+    }
+}
+
 /// A petal, 4×5, as the shape of a heart without a dent.
 pub fn petal(p: &Painter, col: Color) {
     let a = p.area();
@@ -766,6 +928,20 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
         Some(Kind::Cafe) => cafe(p),
         Some(Kind::Tet) => tet(p),
         Some(Kind::Sweater) => sweater(p),
+        Some(Kind::OldTown) => {
+            old_town(p);
+            let (w, h) = art_size(BIKE, p.scale);
+            let a = p.area();
+            p.inner(rect(a.w * 0.35, a.h - h, w, h), |q| bike(q));
+        }
+        Some(Kind::RiceField) => {
+            rice(p);
+            let a = p.area();
+            let (bw, bh) = art_size(BUFFALO, p.scale);
+            p.inner(rect(a.w * 0.3, a.h - bh, bw, bh), |q| buffalo(q));
+            let (fw, fh) = art_size(FARMER, p.scale);
+            p.inner(rect(a.w * 0.55, a.h - fh, fw, fh), |q| farmer(q));
+        }
         Some(Kind::Train) => {
             rail_scene(p);
             let a = p.area();

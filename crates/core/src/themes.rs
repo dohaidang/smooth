@@ -25,6 +25,8 @@ pub enum ThemeId {
     Train,
     Tet,
     Sweater,
+    OldTown,
+    RiceField,
     #[default]
     #[serde(other)]
     Smooth,
@@ -57,6 +59,8 @@ pub enum IconStyle {
     Original,
     /// In shades of one colour.
     Mono,
+    /// In big square pixels, as a few of them across.
+    Pixel,
 }
 
 /// How much moves, on top of what Windows and the settings already say.
@@ -114,6 +118,7 @@ const SIMPLE: &str = "Simple backgrounds";
 const MATERIALS: &str = "Materials";
 const SCENES: &str = "Scenes";
 const FESTIVE: &str = "Festive";
+const PIXEL: &str = "Pixel";
 
 /// The first one is what an unknown theme falls back to.
 pub const THEMES: &[ThemeSpec] = &[
@@ -176,6 +181,28 @@ pub const THEMES: &[ThemeSpec] = &[
         art: Some("sweater"),
         ..BASE
     },
+    ThemeSpec {
+        id: ThemeId::OldTown,
+        name: "Pixel old quarter",
+        description: "Tube houses, lanterns and a motorbike in pixels",
+        group: PIXEL,
+        fill: Fill::Solid,
+        radius: 0.3,
+        icons: IconStyle::Pixel,
+        art: Some("oldtown"),
+        ..BASE
+    },
+    ThemeSpec {
+        id: ThemeId::RiceField,
+        name: "Pixel rice field",
+        description: "Terraces, a farmer and a buffalo in pixels",
+        group: PIXEL,
+        fill: Fill::Solid,
+        radius: 0.3,
+        icons: IconStyle::Pixel,
+        art: Some("ricefield"),
+        ..BASE
+    },
 ];
 
 impl ThemeId {
@@ -218,6 +245,8 @@ impl ThemeId {
             Self::Train => (true, rgb(0xFFD35A), 0.95),
             Self::Tet => (true, rgb(0xFFD36B), 0.95),
             Self::Sweater => (true, rgb(0xFFE9A8), 0.95),
+            Self::OldTown => (true, rgb(0xFFC857), 0.95),
+            Self::RiceField => (true, rgb(0xFFE27A), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -255,7 +284,9 @@ impl ThemeId {
             | Self::Cafe
             | Self::Train
             | Self::Tet
-            | Self::Sweater => {
+            | Self::Sweater
+            | Self::OldTown
+            | Self::RiceField => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -283,6 +314,8 @@ impl ThemeId {
             Self::Train => 0x2B4A6A,
             Self::Tet => 0x8A1118,
             Self::Sweater => 0x7A1A24,
+            Self::OldTown => 0x55322C,
+            Self::RiceField => 0x336E3E,
             _ => 0x202020,
         })
     }
@@ -315,7 +348,7 @@ mod tests {
     fn every_theme_is_listed_once_and_described() {
         // A theme that is not in the list would be shown as Smooth, so each one is named here.
         use ThemeId::*;
-        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater];
+        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater, OldTown, RiceField];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");
         for id in all {
@@ -323,7 +356,8 @@ mod tests {
             let t = id.spec();
             assert_eq!(t.id, id);
             assert!(!t.name.is_empty() && !t.description.is_empty() && !t.group.is_empty(), "{id:?}");
-            assert!((0.5..=1.5).contains(&t.radius), "{id:?}");
+            // Pixel art has square corners, so a theme may go nearly all the way down.
+            assert!((0.2..=1.5).contains(&t.radius), "{id:?}");
         }
         // Only the one that has its own colours for nothing but itself is the original, and it may be tuned in full.
         assert_eq!(THEMES.iter().filter(|t| t.tuning == Tuning::Full).map(|t| t.id).collect::<Vec<_>>(), [ThemeId::Smooth]);

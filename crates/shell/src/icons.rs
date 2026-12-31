@@ -15,6 +15,35 @@ pub static ROUND: AtomicBool = AtomicBool::new(false);
 /// Are they drawn in shades of grey? Whatever icon an app has, or the user chose, only its colours go.
 pub static MONO: AtomicBool = AtomicBool::new(false);
 
+/// Are they drawn in big square pixels, sixteen or so across?
+pub static PIXEL: AtomicBool = AtomicBool::new(false);
+
+/// The same picture in square pixels: every block of the picture takes the mean of what is in it. Premultiplied pixels can
+/// be added up as they are.
+fn pixelate(mut p: Pixels) -> Pixels {
+    let (w, h) = (p.w as usize, p.h as usize);
+    let cell = (w.max(h) / 16).max(2);
+    for by in (0..h).step_by(cell) {
+        for bx in (0..w).step_by(cell) {
+            let (bw, bh) = (cell.min(w - bx), cell.min(h - by));
+            let mut sum = [0u32; 4];
+            for y in by..by + bh {
+                for px in p.bgra[(y * w + bx) * 4..(y * w + bx + bw) * 4].as_chunks::<4>().0 {
+                    sum.iter_mut().zip(px).for_each(|(s, v)| *s += *v as u32);
+                }
+            }
+            let n = (bw * bh) as u32;
+            let mean = sum.map(|s| (s / n) as u8);
+            for y in by..by + bh {
+                for px in p.bgra[(y * w + bx) * 4..(y * w + bx + bw) * 4].as_chunks_mut::<4>().0 {
+                    *px = mean;
+                }
+            }
+        }
+    }
+    p
+}
+
 /// The same picture in shades of grey. Pixels are premultiplied, so a grey that is the weighted mean of the three stays
 /// within the alpha.
 fn grey(mut p: Pixels) -> Pixels {
@@ -52,12 +81,14 @@ pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
         return None;
     }
     let round = |p| {
-        let p = if ROUND.load(Relaxed) { image::round_off(p) } else { p };
+        let mut p = if ROUND.load(Relaxed) { image::round_off(p) } else { p };
         if MONO.load(Relaxed) {
-            grey(p)
-        } else {
-            p
+            p = grey(p);
         }
+        if PIXEL.load(Relaxed) {
+            p = pixelate(p);
+        }
+        p
     };
     let ext = std::path::Path::new(key).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     // An icon chosen by the user.

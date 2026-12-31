@@ -2018,8 +2018,14 @@ impl App {
         self.st.colour(dark, accent);
         let dark = self.st.pal.dark;
         // A theme may paint the icons in one colour; a contrast theme of Windows keeps them as they are.
-        let mono = self.st.cfg.look.preset.spec().icons == smooth_core::themes::IconStyle::Mono && self.st.contrast.is_none();
-        if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark) | (crate::icons::ROUND.swap(round, Relaxed) != round) | (crate::icons::MONO.swap(mono, Relaxed) != mono) {
+        use smooth_core::themes::IconStyle;
+        let style = if self.st.contrast.is_none() { self.st.cfg.look.preset.spec().icons } else { IconStyle::Original };
+        let (mono, pixel) = (style == IconStyle::Mono, style == IconStyle::Pixel);
+        if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark)
+            | (crate::icons::ROUND.swap(round, Relaxed) != round)
+            | (crate::icons::MONO.swap(mono, Relaxed) != mono)
+            | (crate::icons::PIXEL.swap(pixel, Relaxed) != pixel)
+        {
             self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
         }
         self.tray_pictures();

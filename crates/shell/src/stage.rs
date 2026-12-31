@@ -59,6 +59,8 @@ struct Mover {
     fade: Option<f32>,
     /// While it falls it swings from side to side by this much, in pixels.
     sway: f32,
+    /// It moves in jumps of this many pixels, like pixel art, and not smoothly.
+    steps: Option<f32>,
     scared: Cell<Option<Instant>>,
 }
 
@@ -109,6 +111,8 @@ struct Extra {
     fade: Option<f32>,
     /// How far it swings to the sides while it falls, in pixels.
     sway: f32,
+    /// The length of its jumps, in pixels, if it moves in jumps.
+    steps: Option<f32>,
 }
 
 /// How to make one mover; sizes are in units of the interface, `along`, `across` and `speed` in pixels.
@@ -262,7 +266,7 @@ impl Stage {
                     let col = if i % 3 == 0 { rgb(0xffe3ea) } else { rgb(0xff9db8) };
                     let x = left + rng.between(0.02, 0.98) * area.w;
                     let sp = Spec { size: (4.0, 5.0), along: (top - 6.0 * scale, area.y - 4.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
-                    let extra = Extra { period: Some(rng.between(5.5, 9.5)), fade: Some(0.95), sway: 10.0 * scale };
+                    let extra = Extra { period: Some(rng.between(5.5, 9.5)), fade: Some(0.95), sway: 10.0 * scale, ..Default::default() };
                     s.add_with(sp, extra, &mut rng, move |p| skin::petal(p, col))?;
                 }
             }
@@ -271,7 +275,7 @@ impl Stage {
                 for _ in 0..((units(area.w) / 40.0) as usize).min(50) {
                     let x = left + rng.between(0.02, 0.98) * area.w;
                     let sp = Spec { size: (4.0, 4.0), along: (top - 6.0 * scale, area.y - 4.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
-                    let extra = Extra { period: Some(rng.between(6.0, 11.0)), fade: Some(0.9), sway: 8.0 * scale };
+                    let extra = Extra { period: Some(rng.between(6.0, 11.0)), fade: Some(0.9), sway: 8.0 * scale, ..Default::default() };
                     s.add_with(sp, extra, &mut rng, |p| skin::sparkle(p))?;
                 }
                 // The lights on the pines blink, each in its own time.
@@ -280,10 +284,50 @@ impl Stage {
                         let col = rgb([0xff5a5a, 0xffd25a, 0x7fc4ff][i]);
                         let (px, py) = (area.x + (x + dx - 2.5) * scale, top + (SCENE - 2.0 - up - 2.5) * scale);
                         let sp = Spec { size: (5.0, 5.0), along: (px, px), across: py, speed: 1.0, rest: 0.0, shy: false, vertical: false };
-                        let extra = Extra { period: Some(rng.between(1.2, 2.6)), fade: Some(1.0), sway: 0.0 };
+                        let extra = Extra { period: Some(rng.between(1.2, 2.6)), fade: Some(1.0), ..Default::default() };
                         s.add_with(sp, extra, &mut rng, move |p| skin::glow(p, col))?;
                     }
                 }
+            }
+            Kind::OldTown => {
+                s.still(top, |p| skin::old_town(p))?;
+                // A motorbike goes down the street, one pixel at a time.
+                let (w, h) = skin::art_size(skin::BIKE, scale);
+                let jump = skin::pixel(scale) * scale;
+                for i in 0..(units(area.w) / 900.0) as usize + 1 {
+                    let sp = Spec {
+                        size: (w, h),
+                        along: (left - w * scale, right),
+                        across: (area.y - h * scale).round(),
+                        speed: 38.0 * scale,
+                        rest: (0.2 + i as f32 * 0.45) % 1.0,
+                        shy: false,
+                        vertical: false,
+                    };
+                    s.add_with(sp, Extra { steps: Some(jump), ..Default::default() }, &mut rng, |p| skin::bike(p))?;
+                }
+            }
+            Kind::RiceField => {
+                s.still(top, |p| skin::rice(p))?;
+                let jump = skin::pixel(scale) * scale;
+                let step = Extra { steps: Some(jump), ..Default::default() };
+                let ground = |h: f32| (area.y - h * scale).round();
+                let (bw, bh) = skin::art_size(skin::BUFFALO, scale);
+                let sp = Spec { size: (bw, bh), along: (left - bw * scale, right), across: ground(bh), speed: 12.0 * scale, rest: 0.3, shy: false, vertical: false };
+                s.add_with(sp, Extra { steps: Some(jump), ..Default::default() }, &mut rng, |p| skin::buffalo(p))?;
+                let (fw, fh) = skin::art_size(skin::FARMER, scale);
+                let sp = Spec { size: (fw, fh), along: (left - fw * scale, right), across: ground(fh), speed: 9.0 * scale, rest: 0.6, shy: false, vertical: false };
+                s.add_with(sp, Extra { steps: Some(jump), ..Default::default() }, &mut rng, |p| skin::farmer(p))?;
+                // Egrets high over the fields, and a cloud.
+                let (ew, eh) = skin::art_size(skin::EGRET, scale);
+                for i in 0..(units(area.w) / 700.0) as usize + 1 {
+                    let y = (top + rng.between(3.0, 16.0) * scale).round();
+                    let sp = Spec { size: (ew, eh), along: (left - ew * scale, right), across: y, speed: 26.0 * scale, rest: (0.15 + i as f32 * 0.4) % 1.0, shy: false, vertical: false };
+                    s.add_with(sp, Extra { steps: step.steps, ..Default::default() }, &mut rng, |p| skin::egret(p))?;
+                }
+                let (cw, ch) = skin::art_size(skin::PIXEL_CLOUD, scale);
+                let sp = Spec { size: (cw, ch), along: (left - cw * scale, right), across: (top + 3.0 * scale).round(), speed: 6.0 * scale, rest: 0.45, shy: false, vertical: false };
+                s.add_with(sp, step, &mut rng, |p| skin::pixel_cloud(p))?;
             }
             Kind::Train => {
                 s.still(top, |p| skin::rail_scene(p))?;
@@ -347,6 +391,7 @@ impl Stage {
             shy: sp.shy,
             fade: extra.fade,
             sway: extra.sway,
+            steps: extra.steps,
             scared: Cell::new(None),
         });
         Ok(())
@@ -395,7 +440,11 @@ impl Stage {
                 if (m.to - m.from).abs() > 0.5 {
                     let a = c.CreateScalarKeyFrameAnimation()?;
                     a.InsertKeyFrame(0.0, m.from)?;
-                    a.InsertKeyFrameWithEasingFunction(1.0, m.to, &c.CreateLinearEasingFunction()?)?;
+                    let easing = match m.steps {
+                        Some(step) => c.CreateStepEasingFunctionWithStepCount((((m.to - m.from).abs() / step).round() as i32).max(1))?.cast::<CompositionEasingFunction>()?,
+                        None => c.CreateLinearEasingFunction()?.cast::<CompositionEasingFunction>()?,
+                    };
+                    a.InsertKeyFrameWithEasingFunction(1.0, m.to, &easing)?;
                     a.SetDuration(duration)?;
                     a.SetDelayTime(delay)?;
                     a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
