@@ -43,6 +43,7 @@ fn buttons(edge: Edge, scale: f32, whole: i32) -> i32 {
 /// `key` is what they were painted for: the name, the place of the band and its scale.
 struct Dressed {
     key: (String, [i32; 4], u32),
+    scene_height: f32,
     body: Layer,
     scene: Option<Layer>,
     stage: Option<Stage>,
@@ -552,9 +553,9 @@ impl Overlay {
             band.content.Children()?.InsertAtTop(&body.visual)?;
             let scene = if skin.has_scene() {
                 let scene = self.gfx.layer()?;
-                scene.paint(w, crate::skin::SCENE, self.scale, |p| crate::skin::scene(p, &skin))?;
+                scene.paint(w, skin.scene_height(), self.scale, |p| crate::skin::scene(p, &skin))?;
                 // A pixel lower than it is high, so that no line of the desktop shows between the two.
-                scene.visual.SetOffset(Vector3 { X: r.x, Y: r.y - (crate::skin::SCENE * self.scale).round() + 1.0, Z: 0.0 })?;
+                scene.visual.SetOffset(Vector3 { X: r.x, Y: r.y - (skin.scene_height() * self.scale).round() + 1.0, Z: 0.0 })?;
                 band.above.Children()?.InsertAtTop(&scene.visual)?;
                 Some(scene)
             } else {
@@ -568,7 +569,7 @@ impl Overlay {
                 }
                 None => None,
             };
-            self.skin = Some(Dressed { key, body, scene, stage });
+            self.skin = Some(Dressed { key, scene_height: skin.scene_height(), body, scene, stage });
         }
         if let Some(stage) = self.skin.as_ref().and_then(|d| d.stage.as_ref()) {
             stage.set_hour(hour)?;
@@ -1572,7 +1573,8 @@ impl Overlay {
             || self.held.is_some()
             || self.target.iter().flatten().any(|f| f.at().is_some());
         let furthest = self.bar.iter().map(|b| self.seat(b.1.rect).far()).fold(self.depth, f32::max);
-        let rest = (!open).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
+        let scene_reach = self.skin.as_ref().map_or(REACH, |s| s.scene_height.max(REACH));
+        let rest = (!open).then(|| ((furthest + scene_reach) * self.scale).ceil() as i32);
         let full = if self.edge.upright() { self.m.w } else { self.m.h };
         let left = self.bar.iter().map(|b| b.1.glass.left(now)).max().unwrap_or_default();
         let h = |still| smooth_core::layout::show_height(self.reach, rest, full, still);

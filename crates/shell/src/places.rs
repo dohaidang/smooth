@@ -123,17 +123,6 @@ fn arch(p: &Painter, x0: f32, x1: f32, base: f32, rise: f32, th: f32, col: Color
     poly(p, &pts, col);
 }
 
-/// A tree that sheds its branches in long lines: a willow.
-fn willow(p: &Painter, x: f32, base: f32, k: f32, rng: &mut Rng) {
-    p.fill(rect(x - k, base - 14.0 * k, 2.0 * k, 14.0 * k), 0.0, rgb(0x4a3a26));
-    for i in 0..9 {
-        let dx = (i as f32 - 4.0) * 2.2 * k;
-        let len = rng.between(10.0, 17.0) * k;
-        poly(p, &[(x + dx * 0.4, base - 15.0 * k), (x + dx * 0.4 + 0.9, base - 15.0 * k), (x + dx + 0.5, base - 15.0 * k + len), (x + dx - 0.4, base - 15.0 * k + len)], rgb(0x6fae5a));
-    }
-    p.circle(x, base - 17.0 * k, 5.0 * k, rgb(0x5f9e4c));
-}
-
 /// A tiered tower with a tiled roof on each tier.
 fn tiers(p: &Painter, x: f32, base: f32, wall: Color, roof: Color) {
     for (i, w) in [11.0, 8.5, 6.0].into_iter().enumerate() {
@@ -159,18 +148,7 @@ pub fn scene(p: &Painter, place: Place) {
     let base = a.h;
     let mut rng = Rng(0x9ace_0001);
     match place {
-        Place::Hanoi => {
-            haze(p, rgb(0xb8c9c0), rgb(0xb8c9c0).alpha(0.3));
-            skyline(p, 0x0a01, 6.0, 12.0, rgb(0x6a7f78).alpha(0.8));
-            let mut x = 90.0;
-            while x < a.w - 60.0 {
-                willow(p, x, base, rng.between(0.9, 1.15), &mut rng);
-                tiers(p, x + 60.0, base, rgb(0xe8d9a8), rgb(0x7a3b2a));
-                arch(p, x + 100.0, x + 160.0, base - 3.0, 8.0, 1.6, rgb(0xc0392b));
-                willow(p, x + 190.0, base, 0.9, &mut rng);
-                x += 470.0;
-            }
-        }
+        Place::Hanoi => crate::hanoi::scene(p),
         Place::Saigon => {
             haze(p, rgb(0x5a3a7a), rgb(0xf08a5a).alpha(0.3));
             skyline(p, 0x5a16, 8.0, 22.0, rgb(0x2a2f45));
@@ -658,7 +636,8 @@ const fn flying(size: (f32, f32), speed: f32, spacing: f32, height: f32, draw: f
 /// What passes in front of a place: one or more kinds, each at its own height and speed.
 pub fn vehicles(place: Place) -> Vec<Vehicle> {
     match place {
-        Place::Hanoi => vec![on_ground((14.0, 11.0), 22.0, 600.0, moto)],
+        // The composition is water, not a road: no motorbikes. What passes along its edge is a cyclo and a couple on foot.
+        Place::Hanoi => vec![on_ground((26.0, 15.0), 9.0, 720.0, crate::hanoi::cyclo_pass), on_ground((18.0, 15.0), 4.0, 460.0, crate::hanoi::strollers)],
         Place::Saigon => vec![on_ground((14.0, 11.0), 30.0, 360.0, moto)],
         Place::HoiAn => vec![on_ground((22.0, 7.0), 8.0, 600.0, sampan)],
         Place::HaLong => vec![on_ground((24.0, 22.0), 6.0, 1100.0, junk)],
@@ -713,7 +692,8 @@ pub fn lights(place: Place, width: f32) -> Vec<(f32, f32, Color)> {
         Place::AuLac => castles(width).into_iter().map(|x| (x, SCENE - 34.0, rgb(0xffb347))).collect(),
         Place::QuangTrung => castles(width).into_iter().flat_map(|x| [-44.0, 44.0].map(|dx| (x + dx, SCENE - 30.0, rgb(0xffb347)))).collect(),
         Place::TrieuNguyen => castles(width).into_iter().flat_map(|x| [-30.0, 30.0].map(|dx| (x + dx, SCENE - 13.0, rgb(0xff5a4a)))).collect(),
-        Place::Hanoi | Place::HaLong | Place::London | Place::TrongDong | Place::ThanhGiong | Place::HaiBaTrung | Place::BachDang | Place::ThangLong | Place::ChamPa => vec![],
+        Place::Hanoi => crate::hanoi::lanterns(width).into_iter().map(|(x, y)| (x, y, rgb(0xffb04a))).collect(),
+        Place::HaLong | Place::London | Place::TrongDong | Place::ThanhGiong | Place::HaiBaTrung | Place::BachDang | Place::ThangLong | Place::ChamPa => vec![],
     }
 }
 

@@ -131,7 +131,7 @@ impl Stage {
         let Some(kind) = skin.stage else { return Err(Error::from(windows::Win32::Foundation::E_INVALIDARG)) };
         let root = gfx.compositor.CreateContainerVisual()?;
         let units = |px: f32| px / scale;
-        let top = area.y - (SCENE * scale).round() + 1.0;
+        let top = area.y - (skin.scene_height() * scale).round() + 1.0;
         let mut s = Stage {
             gfx: gfx.clone(),
             kind,
@@ -429,7 +429,7 @@ impl Stage {
     /// The part of the scene that stands still, painted over the whole width above the bar.
     fn still(&mut self, top: f32, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
         let layer = self.gfx.layer()?;
-        layer.paint(self.area.w / self.scale, SCENE, self.scale, draw)?;
+        layer.paint(self.area.w / self.scale, self.skin.scene_height(), self.scale, draw)?;
         layer.visual.SetOffset(v3(self.area.x, top))?;
         self.root.Children()?.InsertAtTop(&layer.visual)?;
         self.still = Some(layer);

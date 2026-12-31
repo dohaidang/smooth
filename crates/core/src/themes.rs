@@ -679,8 +679,8 @@ impl ThemeId {
             }
             Self::Hanoi => {
                 p.solid = rgb(0x143C3B);
-                p.tint = (rgb(0x1C4D4B), rgb(0x0F3130));
-                p.rim = (rgb(0xCDEFF0).alpha(0.45), rgb(0xCDEFF0).alpha(0.15));
+                p.tint = (rgb(0x204C45), rgb(0x143C3B));
+                p.rim = (rgb(0xD6DDAD).alpha(0.22), rgb(0xD6DDAD).alpha(0.07));
             }
             Self::Saigon => {
                 p.solid = rgb(0x1A1D2B);

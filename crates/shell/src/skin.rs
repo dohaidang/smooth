@@ -208,6 +208,15 @@ fn place_skin(place: Place) -> Skin {
 }
 
 impl Skin {
+    /// A scene's logical height, shared by the live stage, window bounds and offscreen renderer.
+    pub fn scene_height(&self) -> f32 {
+        if self.stage == Some(Kind::Place(Place::Hanoi)) {
+            crate::hanoi::HEIGHT
+        } else {
+            SCENE
+        }
+    }
+
     /// Is there a still scene to put above the bar? A stage draws its own.
     pub fn has_scene(&self) -> bool {
         self.land.is_some() && self.stage.is_none()
@@ -2929,6 +2938,17 @@ pub fn bar(p: &Painter, col: Color) {
 mod tests {
     use super::*;
     use smooth_core::themes::THEMES;
+
+    #[test]
+    fn only_hanoi_uses_the_taller_scene() {
+        for theme in THEMES {
+            let Some(skin) = theme.art.and_then(named) else { continue };
+            let expected = if theme.id == smooth_core::themes::ThemeId::Hanoi { crate::hanoi::HEIGHT } else { SCENE };
+            assert_eq!(skin.scene_height(), expected, "{}", theme.name);
+        }
+    }
+
+    const _: () = assert!(crate::hanoi::HEIGHT > SCENE);
 
     /// What is painted is what the palette was checked against: the middle of the body is the colour `core` made the palette
     /// for, and the text of the palette is readable at both ends of it, however the theme is lit.

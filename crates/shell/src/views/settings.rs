@@ -596,14 +596,17 @@ fn look(l: &mut List) {
                 let body = rect(q.x, q.bottom() - tall, q.w, tall);
                 let scene = rect(q.x - 120.0, body.y - crate::skin::SCENE + 1.0, 360.0, crate::skin::SCENE);
                 l.ui.p.clip(q);
-                if skin.stage == Some(crate::skin::Kind::Aquarium) {
+                let hanoi = skin.stage == Some(crate::skin::Kind::Place(crate::places::Place::Hanoi));
+                if hanoi {
+                    l.ui.p.inner(q, crate::hanoi::thumbnail);
+                } else if skin.stage == Some(crate::skin::Kind::Aquarium) {
                     // The aquarium is a continuous pane, so its thumbnail must include the fish, not just the base.
                     l.ui.p.inner(q, |s| crate::skin::preview(s, &skin, 15.0));
                 } else {
                     l.ui.p.inner(body, |b| crate::skin::body(b, &skin));
                     l.ui.p.inner(scene, |s| crate::skin::preview(s, &skin, 15.0));
                 }
-                if theme.cards {
+                if theme.cards && !hanoi {
                     let round = 9.0 * id.radius_scale();
                     for (i, (dx, w)) in [(7.0, 28.0), (41.0, 26.0), (73.0, 28.0)].into_iter().enumerate() {
                         let card = rect(q.x + dx, body.y + 6.0, w, (tall - 12.0).max(8.0));
