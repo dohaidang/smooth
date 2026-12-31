@@ -37,6 +37,14 @@ fn buttons(edge: Edge, scale: f32, whole: i32) -> i32 {
     ((if edge.upright() { BUTTONS_HIGH } else { BUTTONS } * scale).round() as i32).min(whole)
 }
 
+/// The two pictures of a skin on the band: the body under the islands and the scene standing on it.
+/// `key` is what they were painted for: the name, the place of the band and its scale.
+struct Dressed {
+    key: (String, [i32; 4], u32),
+    body: Layer,
+    scene: Layer,
+}
+
 /// Something open on a screen.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panel {
@@ -227,6 +235,8 @@ pub struct Overlay {
     feeler: SpriteVisual,
     /// One piece of glass from side to side, under the islands.
     band: Option<Glass>,
+    /// What a skin has painted on that band.
+    skin: Option<Dressed>,
     /// A window fills this screen, up to the bar.
     pub filled: bool,
     /// The thin line where a hidden bar is, and its colour.
@@ -323,6 +333,7 @@ impl Overlay {
             _target: target,
             feeler,
             band: None,
+            skin: None,
             line: None,
             filled: false,
             bars,
@@ -484,12 +495,52 @@ impl Overlay {
 
     /// The bar is one piece now. What is full screen has nothing of the kind next to it.
     fn whole(&self, st: &State) -> bool {
-        let wanted = match st.cfg.bar.backing {
-            Backing::Off => false,
-            Backing::Filled => self.filled,
-            Backing::Always => !self.kept_off,
-        };
+        // A skin lives on the band, so it always has one.
+        let wanted = (self.skin_of(st).is_some() && !self.kept_off)
+            || match st.cfg.bar.backing {
+                Backing::Off => false,
+                Backing::Filled => self.filled,
+                Backing::Always => !self.kept_off,
+            };
         wanted && self.side == Side::Here
+    }
+    /// The skin that is chosen, where there can be one: on a bottom edge, and not in a contrast theme.
+    fn skin_of(&self, st: &State) -> Option<crate::skin::Skin> {
+        if st.cfg.bar.skin.is_empty() || !matches!(self.edge, Edge::Bottom) || st.contrast.is_some() {
+            return None;
+        }
+        crate::skin::named(&st.cfg.bar.skin)
+    }
+    /// Paint the skin on the band, or take it off. Only when something about it has changed.
+    fn dress(&mut self, st: &State) -> Result<()> {
+        let Some(band) = &self.band else { return Ok(()) };
+        let Some(skin) = self.skin_of(st) else {
+            if let Some(d) = self.skin.take() {
+                band.content.Children()?.Remove(&d.body.visual)?;
+                band.above.Children()?.Remove(&d.scene.visual)?;
+            }
+            return Ok(());
+        };
+        let r = self.band_place(st, 4.0);
+        let key = (st.cfg.bar.skin.clone(), [r.x as i32, r.y as i32, r.w as i32, r.h as i32], self.scale.to_bits());
+        if self.skin.as_ref().is_some_and(|d| d.key == key && !d.body.stale() && !d.scene.stale()) {
+            return Ok(());
+        }
+        if let Some(d) = self.skin.take() {
+            band.content.Children()?.Remove(&d.body.visual)?;
+            band.above.Children()?.Remove(&d.scene.visual)?;
+        }
+        let (body, scene) = (self.gfx.layer()?, self.gfx.layer()?);
+        let (w, h) = (r.w / self.scale, r.h / self.scale);
+        body.paint(w, h, self.scale, |p| crate::skin::body(p, &skin))?;
+        scene.paint(w, crate::skin::SCENE, self.scale, |p| crate::skin::scene(p, &skin))?;
+        body.visual.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+        // A pixel lower than it is high, so that no line of the desktop shows between the two.
+        scene.visual.SetOffset(Vector3 { X: r.x, Y: r.y - (crate::skin::SCENE * self.scale).round() + 1.0, Z: 0.0 })?;
+        band.content.Children()?.InsertAtTop(&body.visual)?;
+        band.above.Children()?.InsertAtTop(&scene.visual)?;
+        self.skin = Some(Dressed { key, body, scene });
+        Ok(())
     }
     /// All that is kept free for the bar, in pixels: exactly as deep as `reserve` has it, or a line of the desktop would show.
     /// `over`: so much larger on all sides but the one towards the windows.
@@ -534,6 +585,8 @@ impl Overlay {
                 _ => {}
             }
         }
+        // A skin that cannot be painted leaves the plain band; the bar must not suffer for it.
+        let _ = self.dress(st);
         // Islands that are leaving stay as they are.
         if self.side != Side::Gone {
             for (i, s) in &self.bar {

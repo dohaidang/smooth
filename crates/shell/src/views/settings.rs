@@ -376,6 +376,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.reserve_space",
             "bar.distance",
             "bar.backing",
+            "bar.skin",
             "bar.locked",
             "bar.scrolling",
         ],
@@ -699,6 +700,12 @@ fn bar(l: &mut List) {
         tr("Background behind the bar"),
         tr("One strip of glass from side to side"),
         picks!(cfg.bar.backing, bar.backing; tr("Off") => Backing::Off, tr("When maximised") => Backing::Filled, tr("Always") => Backing::Always),
+    );
+    let skin = |name: &'static str| -> Change { Rc::new(move |c: &mut Config| c.bar.skin = name.into()) };
+    l.pick(
+        tr("Skin"),
+        tr("A scene standing on the bar"),
+        &[(tr("Off"), cfg.bar.skin.is_empty(), skin("")), ("Thăng Long", cfg.bar.skin == "thang-long", skin("thang-long")), ("Trống đồng", cfg.bar.skin == "trong-dong", skin("trong-dong"))],
     );
     l.toggle(tr("Lock the layout"), tr("Islands and apps stay where they are"), cfg.bar.locked, |c| c.bar.locked ^= true);
     l.button(tr("Reset the layout"), tr("The islands you see at the start come back to their places"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.reset_layout())));

@@ -496,6 +496,8 @@ pub struct Bar {
     /// How far the bar is from the edge of the screen, in units of the interface.
     pub distance: f32,
     pub backing: Backing,
+    /// The name of a skin: a painted body for the bar and a still scene standing on it. Empty is none. Bottom edge only.
+    pub skin: String,
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
@@ -1146,6 +1148,7 @@ impl Default for Bar {
             reserve_space: true,
             distance: 8.0,
             backing: Backing::Off,
+            skin: String::new(),
             icon_size: 26.0,
             magnify: true,
             growth: 1.4,
