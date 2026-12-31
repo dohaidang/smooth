@@ -108,7 +108,7 @@ pub fn named(name: &str) -> Option<Skin> {
             land: Some(Land { far: rgb(0x2a4a52), near: rgb(0x1d3a40), tree: rgb(0x1f4d3a), wood: rgb(0x1a2a30), roof: rgb(0x2b1f22), sun: rgb(0xffd27a), landmark: Landmark::Pagoda }),
             stage: Some(Kind::Riverside),
         },
-        "aquarium" => Skin { body: (rgb(0x1f7fa3), rgb(0x0f4565)), tone: rgb(0xcdf3ff).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
+        "aquarium" => Skin { body: (rgb(0x1c7396), rgb(0x104868)), tone: rgb(0xcdf3ff).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
         "dew" => Skin { body: (rgb(0x3a6b53), rgb(0x244a38)), tone: rgb(0xd8f5e0), pattern: Pattern::Dew, stage: Some(Kind::Dew), ..NONE },
         "savanna" => Skin { body: (rgb(0x7a5a2a), rgb(0x5a4018)), tone: rgb(0xf5d18a).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Savanna), ..NONE },
         "cafe" => Skin { body: (rgb(0x4a3426), rgb(0x2f2018)), tone: rgb(0x1e120a), pattern: Pattern::Wood, stage: Some(Kind::Cafe), ..NONE },
@@ -127,7 +127,7 @@ fn place_skin(place: Place) -> Skin {
         Place::Hanoi => ((rgb(0x356a68), rgb(0x244a48)), Pattern::Water, rgb(0xcdeff0).alpha(0.18)),
         Place::Saigon => ((rgb(0x363c4d), rgb(0x262a37)), Pattern::Slate, rgb(0xffffff)),
         Place::HoiAn => ((rgb(0x7a5630), rgb(0x553a1e)), Pattern::Wood, rgb(0x2a170a)),
-        Place::HaLong => ((rgb(0x238aa6), rgb(0x145a74)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
+        Place::HaLong => ((rgb(0x1b7590), rgb(0x124f68)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
         Place::Paris => ((rgb(0x424759), rgb(0x2f3342)), Pattern::Slate, rgb(0xffffff)),
         Place::London => ((rgb(0x44444c), rgb(0x303036)), Pattern::Slate, rgb(0xffffff)),
         Place::Tokyo => ((rgb(0x262a45), rgb(0x181b30)), Pattern::Rails, rgb(0xdfe8f2)),
@@ -136,16 +136,16 @@ fn place_skin(place: Place) -> Skin {
         Place::Space => ((rgb(0x131a3d), rgb(0x080b1c)), Pattern::Dew, rgb(0xbcd0ff)),
         Place::Empire => ((rgb(0x5a4a3a), rgb(0x3f3328)), Pattern::Slate, rgb(0xffffff)),
         Place::Dino => ((rgb(0x4f4a3a), rgb(0x353022)), Pattern::Slate, rgb(0xffffff)),
-        Place::LacLong => ((rgb(0x2f8fa0), rgb(0x1a5a6e)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
+        Place::LacLong => ((rgb(0x20788c), rgb(0x15566a)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
         Place::TrongDong => ((rgb(0x8a6a2a), rgb(0x5a4218)), Pattern::Coins, rgb(0xffd36b)),
         Place::ThanhGiong => ((rgb(0x62702f), rgb(0x434d1f)), Pattern::Dew, rgb(0xd8f5b0)),
         Place::AuLac => ((rgb(0x7a5a30), rgb(0x543c20)), Pattern::Slate, rgb(0xffffff)),
         Place::HaiBaTrung => ((rgb(0x8a3556), rgb(0x5a2038)), Pattern::Lacquer, rgb(0xe8c15a)),
         Place::BachDang => ((rgb(0x2f6a7a), rgb(0x1b4452)), Pattern::Water, rgb(0xcdeff0).alpha(0.2)),
-        Place::ThangLong => ((rgb(0x358070), rgb(0x225a4c)), Pattern::Lacquer, rgb(0xe8c15a)),
+        Place::ThangLong => ((rgb(0x2c6e60), rgb(0x1f5446)), Pattern::Lacquer, rgb(0xe8c15a)),
         Place::ChamPa => ((rgb(0x9a5430), rgb(0x6a3820)), Pattern::Slate, rgb(0xffffff)),
         Place::QuangTrung => ((rgb(0x7a3228), rgb(0x52201a)), Pattern::Slate, rgb(0xffffff)),
-        Place::TrieuNguyen => ((rgb(0x9a7424), rgb(0x6a4e14)), Pattern::Coins, rgb(0xffe9a0)),
+        Place::TrieuNguyen => ((rgb(0x86651e), rgb(0x634810)), Pattern::Coins, rgb(0xffe9a0)),
     };
     Skin { body, tone, pattern, land: None, stage: Some(Kind::Place(place)) }
 }
@@ -1094,4 +1094,43 @@ pub fn bubble(p: &Painter) {
 pub fn bar(p: &Painter, col: Color) {
     let a = p.area();
     p.fill_gradient(a, a.w / 2.0, &[(0.0, col), (1.0, col.alpha(0.55))], false);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use smooth_core::themes::THEMES;
+
+    /// What is painted is what the palette was checked against: the middle of the body is the colour `core` made the palette
+    /// for, and the text of the palette is readable at both ends of it, however the theme is lit.
+    #[test]
+    fn every_painted_body_is_what_its_palette_was_checked_against() {
+        let mut bad = vec![];
+        for theme in THEMES {
+            let Some(art) = theme.art else { continue };
+            let skin = named(art).unwrap_or_else(|| panic!("{art} is not painted"));
+            let pal = theme.id.palette(true, rgb(0x70bfff), 0.62);
+            let mid = skin.body.0.mix(skin.body.1, 0.5);
+            let near = |a: f32, b: f32| (a - b).abs() < 0.06;
+            if !(near(mid.r, pal.solid.r) && near(mid.g, pal.solid.g) && near(mid.b, pal.solid.b)) {
+                bad.push(format!("{art}: painted {} but checked on {}", mid.hex(), pal.solid.hex()));
+            }
+            for end in [skin.body.0, skin.body.1] {
+                if pal.text.contrast(end) < 4.5 {
+                    bad.push(format!("{art}: text on {} is only {:.2}", end.hex(), pal.text.contrast(end)));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    #[test]
+    fn the_places_are_named_once() {
+        let mut names: Vec<_> = places::ALL.iter().map(|(n, _)| *n).collect();
+        names.sort_unstable();
+        assert!(names.windows(2).all(|w| w[0] != w[1]), "{names:?}");
+        for (name, _) in places::ALL {
+            assert!(named(name).is_some(), "{name}");
+        }
+    }
 }

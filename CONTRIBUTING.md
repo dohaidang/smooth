@@ -1,6 +1,7 @@
 # Changing Smooth
 
-Start with [docs/DESIGN.md](docs/DESIGN.md); it is short and says which rules must hold.
+Start with [docs/DESIGN.md](docs/DESIGN.md); it is short and says which rules must hold. For a new theme, scene or the pet, read
+[docs/THEMES.md](docs/THEMES.md) too.
 Questions about the code are welcome in `#development` on [Discord](https://discord.gg/ypYdthMUR6); bugs and changes belong here on GitHub.
 
 ## Building

@@ -2056,6 +2056,8 @@ impl App {
             let wall = self.walls.get(&s.m.id).filter(|_| use_wall);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
+        // A look that was left behind has pictures of its own: give back what it kept, once things have settled.
+        self.later(Tick::Trim, 5000);
         self.dirty = topic::ALL;
     }
     pub fn wallpaper(&self) {
