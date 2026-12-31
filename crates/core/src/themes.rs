@@ -23,6 +23,8 @@ pub enum ThemeId {
     Savanna,
     Cafe,
     Train,
+    Tet,
+    Sweater,
     #[default]
     #[serde(other)]
     Smooth,
@@ -111,6 +113,7 @@ const BASE: ThemeSpec = ThemeSpec {
 const SIMPLE: &str = "Simple backgrounds";
 const MATERIALS: &str = "Materials";
 const SCENES: &str = "Scenes";
+const FESTIVE: &str = "Festive";
 
 /// The first one is what an unknown theme falls back to.
 pub const THEMES: &[ThemeSpec] = &[
@@ -162,6 +165,17 @@ pub const THEMES: &[ThemeSpec] = &[
     ThemeSpec { id: ThemeId::Savanna, name: "Savanna", description: "Acacia trees and animals walking by", group: SCENES, fill: Fill::Solid, radius: 0.9, art: Some("savanna"), ..BASE },
     ThemeSpec { id: ThemeId::Cafe, name: "Morning coffee", description: "Cups with the steam rising", group: SCENES, fill: Fill::Solid, radius: 0.9, art: Some("cafe"), ..BASE },
     ThemeSpec { id: ThemeId::Train, name: "Reunification train", description: "A train that crosses the dock end to end", group: SCENES, fill: Fill::Solid, radius: 0.8, art: Some("train"), ..BASE },
+    ThemeSpec { id: ThemeId::Tet, name: "Lunar New Year", description: "Peach blossoms falling past red lanterns", group: FESTIVE, fill: Fill::Solid, radius: 1.0, art: Some("tet"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::Sweater,
+        name: "Christmas sweater",
+        description: "Knitted pattern with pines and falling snow",
+        group: FESTIVE,
+        fill: Fill::Solid,
+        radius: 1.0,
+        art: Some("sweater"),
+        ..BASE
+    },
 ];
 
 impl ThemeId {
@@ -202,6 +216,8 @@ impl ThemeId {
             Self::Savanna => (true, rgb(0xFFD58A), 0.95),
             Self::Cafe => (true, rgb(0xF0C48D), 0.95),
             Self::Train => (true, rgb(0xFFD35A), 0.95),
+            Self::Tet => (true, rgb(0xFFD36B), 0.95),
+            Self::Sweater => (true, rgb(0xFFE9A8), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -237,7 +253,9 @@ impl ThemeId {
             | Self::Dew
             | Self::Savanna
             | Self::Cafe
-            | Self::Train => {
+            | Self::Train
+            | Self::Tet
+            | Self::Sweater => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -263,6 +281,8 @@ impl ThemeId {
             Self::Savanna => 0x6B4E22,
             Self::Cafe => 0x3B2A20,
             Self::Train => 0x2B4A6A,
+            Self::Tet => 0x8A1118,
+            Self::Sweater => 0x7A1A24,
             _ => 0x202020,
         })
     }
@@ -295,7 +315,7 @@ mod tests {
     fn every_theme_is_listed_once_and_described() {
         // A theme that is not in the list would be shown as Smooth, so each one is named here.
         use ThemeId::*;
-        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train];
+        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");
         for id in all {

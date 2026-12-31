@@ -21,6 +21,8 @@ pub enum Pattern {
     Water,
     Dew,
     Rails,
+    Coins,
+    Knit,
 }
 
 /// What the stage puts on the scene and keeps moving.
@@ -33,6 +35,8 @@ pub enum Kind {
     Savanna,
     Cafe,
     Train,
+    Tet,
+    Sweater,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -102,6 +106,8 @@ pub fn named(name: &str) -> Option<Skin> {
         "savanna" => Skin { body: (rgb(0x7a5a2a), rgb(0x5a4018)), tone: rgb(0xf5d18a).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Savanna), ..NONE },
         "cafe" => Skin { body: (rgb(0x4a3426), rgb(0x2f2018)), tone: rgb(0x1e120a), pattern: Pattern::Wood, stage: Some(Kind::Cafe), ..NONE },
         "train" => Skin { body: (rgb(0x35557a), rgb(0x233a58)), tone: rgb(0xdfe8f2), pattern: Pattern::Rails, stage: Some(Kind::Train), ..NONE },
+        "tet" => Skin { body: (rgb(0xb3121a), rgb(0x7a0c12)), tone: rgb(0xffd36b), pattern: Pattern::Coins, stage: Some(Kind::Tet), ..NONE },
+        "sweater" => Skin { body: (rgb(0x8e1f2b), rgb(0x65141e)), tone: rgb(0xfff1d6), pattern: Pattern::Knit, stage: Some(Kind::Sweater), ..NONE },
         _ => return None,
     })
 }
@@ -142,6 +148,8 @@ pub fn body(p: &Painter, s: &Skin) {
         Pattern::Water => water(p, &a, &mut rng, s.tone),
         Pattern::Dew => dew_body(p, &a, &mut rng, s.tone),
         Pattern::Rails => rails(p, &a, s.tone),
+        Pattern::Coins => coins(p, &a, s.tone),
+        Pattern::Knit => knit(p, &a, s.tone),
     }
     p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(if s.pattern == Pattern::Tile { 0.5 } else { 0.12 }));
 }
@@ -546,6 +554,134 @@ pub fn cafe(p: &Painter) {
     }
 }
 
+/// Old coins in rows: a ring with a square hole, in gold, and a gold line along the top.
+fn coins(p: &Painter, a: &Rect, gold: Color) {
+    let mut y = 8.0;
+    let mut row = 0;
+    while y < a.h + 8.0 {
+        let mut x = if row % 2 == 0 { 8.0 } else { 20.0 };
+        while x < a.w + 8.0 {
+            p.stroke(rect(x - 6.0, y - 6.0, 12.0, 12.0), 6.0, 1.0, gold.alpha(0.2));
+            p.fill(rect(x - 2.0, y - 2.0, 4.0, 4.0), 0.0, gold.alpha(0.16));
+            x += 24.0;
+        }
+        y += 12.0;
+        row += 1;
+    }
+    p.fill(rect(0.0, 2.5, a.w, 1.0), 0.0, gold.alpha(0.85));
+}
+
+/// Knitting: rows of small stitches, with a row of snowflakes and one of diamonds in cream, faint under the text.
+fn knit(p: &Painter, a: &Rect, cream: Color) {
+    let mut x = 0.0;
+    while x < a.w {
+        p.fill(rect(x, 0.0, 1.0, a.h), 0.0, Color::BLACK.alpha(0.08));
+        x += 3.0;
+    }
+    let mut y = 0.0;
+    while y < a.h {
+        p.fill(rect(0.0, y, a.w, 1.0), 0.0, Color::BLACK.alpha(0.06));
+        y += 3.0;
+    }
+    for (row, ry) in [a.h * 0.28, a.h * 0.76].into_iter().enumerate() {
+        let mut x = if row == 0 { 10.0 } else { 22.0 };
+        while x < a.w {
+            if row == 0 {
+                p.fill(rect(x - 4.0, ry - 0.5, 8.0, 1.0), 0.0, cream.alpha(0.28));
+                p.fill(rect(x - 0.5, ry - 4.0, 1.0, 8.0), 0.0, cream.alpha(0.28));
+                p.circle(x, ry, 1.2, cream.alpha(0.34));
+            } else {
+                p.contours(&[vec![(0.0, -4.0), (4.0, 0.0), (0.0, 4.0), (-4.0, 0.0)]], rect(x, ry, 0.0, 0.0), cream.alpha(0.2));
+            }
+            x += 24.0;
+        }
+    }
+    p.fill(rect(0.0, 0.0, a.w, 2.5), 0.0, cream.alpha(0.45));
+}
+
+/// Where the lanterns hang, in units from the left.
+pub fn lanterns(width: f32) -> Vec<f32> {
+    (0..).map(|i| 80.0 + i as f32 * 170.0).take_while(|x| *x < width - 40.0).collect()
+}
+
+/// Peach blossom, and red lanterns hanging from the top with gold at the ends.
+pub fn tet(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xff6a5a).alpha(0.0)), (1.0, rgb(0xff8a5a).alpha(0.22))], false);
+    let mut rng = Rng(0x0007_e724);
+    let mut x = 40.0;
+    while x < a.w {
+        let k = rng.between(0.8, 1.2);
+        let base = a.h;
+        let wood = rgb(0x4a2a1a);
+        p.contours(&[vec![(x - 1.6 * k, base), (x + 0.4 * k, base - 14.0 * k), (x + 1.6 * k, base - 14.0 * k), (x + 1.2 * k, base)]], rect(0.0, 0.0, 0.0, 0.0), wood);
+        for dir in [-1.0, 1.0] {
+            let (ex, ey) = (x + dir * 10.0 * k, base - 22.0 * k);
+            p.contours(&[vec![(x, base - 10.0 * k), (ex, ey), (ex, ey - 1.0), (x + dir * 0.8, base - 11.5 * k)]], rect(0.0, 0.0, 0.0, 0.0), wood);
+            for (t, r) in [(0.45, 2.0), (0.75, 2.4), (1.0, 2.6)] {
+                let (fx, fy) = (x + dir * 10.0 * k * t, base - (10.0 + 12.0 * t) * k);
+                p.circle(fx, fy, r * k, rgb(0xff9db8).alpha(0.95));
+                p.circle(fx, fy, r * k * 0.4, rgb(0xffd36b));
+            }
+        }
+        p.circle(x, base - 15.0 * k, 2.8 * k, rgb(0xffb3c7));
+        x += rng.between(230.0, 330.0);
+    }
+    for x in lanterns(a.w) {
+        let gold = rgb(0xe8c15a);
+        p.fill(rect(x - 0.4, 0.0, 0.8, 5.0), 0.0, gold.alpha(0.9));
+        p.fill(rect(x - 3.0, 5.0, 6.0, 1.5), 0.0, gold);
+        p.fill(rect(x - 6.0, 6.5, 12.0, 13.0), 6.0, rgb(0xd9232d));
+        p.fill(rect(x - 1.0, 6.5, 2.0, 13.0), 1.0, rgb(0xb3121a));
+        p.fill(rect(x - 3.0, 19.5, 6.0, 1.5), 0.0, gold);
+        p.fill(rect(x - 0.4, 21.0, 0.8, 8.0), 0.0, gold.alpha(0.9));
+        p.circle(x, 29.5, 1.3, gold);
+    }
+}
+
+/// Where the pines stand, in units from the left.
+pub fn pines(width: f32) -> Vec<f32> {
+    (0..).map(|i| 120.0 + i as f32 * 260.0).take_while(|x| *x < width - 50.0).collect()
+}
+
+/// Where the lights on a pine hang, from its middle and up from its foot, in units.
+pub const PINE_LIGHTS: [(f32, f32); 3] = [(-4.0, 9.0), (3.0, 16.0), (-1.0, 23.0)];
+
+/// Snow on the ground, pines with a star on top, and presents under them. The lights on them belong to the stage.
+pub fn sweater(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, Color::WHITE.alpha(0.0)), (1.0, rgb(0xdfeaff).alpha(0.22))], false);
+    hills(p, &a, rgb(0xf4f8ff), 4.0, 3.0, 0.02, 1.1);
+    let base = a.h - 2.0;
+    for x in pines(a.w) {
+        p.fill(rect(x - 1.5, base - 4.0, 3.0, 4.0), 0.0, rgb(0x5a3a22));
+        for (w, top, low) in [(9.0, 16.0, 4.0), (7.0, 23.0, 12.0), (5.0, 31.0, 19.0)] {
+            p.contours(&[vec![(x - w, base - low), (x + w, base - low), (x, base - top)]], rect(0.0, 0.0, 0.0, 0.0), if top > 25.0 { rgb(0x2a8157) } else { rgb(0x1f6b45) });
+        }
+        p.circle(x, base - 32.0, 1.6, rgb(0xffd36b));
+        // Presents.
+        for (dx, w, h, col) in [(14.0, 7.0, 6.0, 0xd9232d), (22.0, 5.0, 4.0, 0x2a6fb8)] {
+            p.fill(rect(x + dx, base - h, w, h), 0.5, rgb(col));
+            p.fill(rect(x + dx + w / 2.0 - 0.5, base - h, 1.0, h), 0.0, rgb(0xffd36b));
+        }
+    }
+}
+
+/// A petal, 4×5, as the shape of a heart without a dent.
+pub fn petal(p: &Painter, col: Color) {
+    let a = p.area();
+    let (kx, ky) = (a.w / 5.0, a.h / 6.0);
+    let pts = [(2.5, 0.0), (5.0, 2.5), (3.0, 6.0), (2.5, 5.2), (2.0, 6.0), (0.0, 2.5)].map(|(x, y)| (x * kx, y * ky));
+    p.contours(&[pts.to_vec()], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// A dot of light with a halo, for lights on a tree.
+pub fn glow(p: &Painter, col: Color) {
+    let a = p.area();
+    p.circle(a.w / 2.0, a.h / 2.0, a.w * 0.5, col.alpha(0.3));
+    p.circle(a.w / 2.0, a.h / 2.0, a.w * 0.22, col);
+}
+
 /// A spark of light on a drop: a point with a cross through it.
 pub fn sparkle(p: &Painter) {
     let a = p.area();
@@ -628,6 +764,8 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
             }
         }
         Some(Kind::Cafe) => cafe(p),
+        Some(Kind::Tet) => tet(p),
+        Some(Kind::Sweater) => sweater(p),
         Some(Kind::Train) => {
             rail_scene(p);
             let a = p.area();

@@ -57,6 +57,8 @@ struct Mover {
     shy: bool,
     /// It comes and goes while it crosses: how bright it gets at most.
     fade: Option<f32>,
+    /// While it falls it swings from side to side by this much, in pixels.
+    sway: f32,
     scared: Cell<Option<Instant>>,
 }
 
@@ -97,6 +99,17 @@ pub struct Stage {
 }
 
 const FISH: [u32; 6] = [0xff9f5a, 0xffd25a, 0xff6f7d, 0x9fe08a, 0x7fc4ff, 0xf4f4f4];
+
+/// What a mover may have besides a line to cross.
+#[derive(Default)]
+struct Extra {
+    /// Seconds for one crossing, if it is not left to the speed.
+    period: Option<f32>,
+    /// How bright it gets while it crosses.
+    fade: Option<f32>,
+    /// How far it swings to the sides while it falls, in pixels.
+    sway: f32,
+}
 
 /// How to make one mover; sizes are in units of the interface, `along`, `across` and `speed` in pixels.
 struct Spec {
@@ -215,7 +228,7 @@ impl Stage {
                     let y = area.y - rng.between(2.0, 12.0) * scale;
                     let sp = Spec { size: (4.0, 4.0), along: (x, x), across: y, speed: 1.0, rest: 0.0, shy: false, vertical: false };
                     let period = rng.between(2.5, 5.5);
-                    s.add_with(sp, Some(period), Some(1.0), &mut rng, |p| skin::sparkle(p))?;
+                    s.add_with(sp, Extra { period: Some(period), fade: Some(1.0), ..Default::default() }, &mut rng, |p| skin::sparkle(p))?;
                 }
             }
             Kind::Savanna => {
@@ -238,7 +251,37 @@ impl Stage {
                         let x = area.x + (cup + rng.between(-3.0, 3.0)) * scale - 3.0 * scale;
                         let sp = Spec { size: (6.0, 10.0), along: (top + 19.0 * scale, top - 6.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
                         let period = rng.between(3.2, 4.8);
-                        s.add_with(sp, Some(period), Some(0.7), &mut rng, |p| skin::steam(p))?;
+                        s.add_with(sp, Extra { period: Some(period), fade: Some(0.7), ..Default::default() }, &mut rng, |p| skin::steam(p))?;
+                    }
+                }
+            }
+            Kind::Tet => {
+                s.still(top, |p| skin::tet(p))?;
+                // Petals of peach blossom fall from the top, swinging a little.
+                for i in 0..((units(area.w) / 45.0) as usize).min(40) {
+                    let col = if i % 3 == 0 { rgb(0xffe3ea) } else { rgb(0xff9db8) };
+                    let x = left + rng.between(0.02, 0.98) * area.w;
+                    let sp = Spec { size: (4.0, 5.0), along: (top - 6.0 * scale, area.y - 4.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
+                    let extra = Extra { period: Some(rng.between(5.5, 9.5)), fade: Some(0.95), sway: 10.0 * scale };
+                    s.add_with(sp, extra, &mut rng, move |p| skin::petal(p, col))?;
+                }
+            }
+            Kind::Sweater => {
+                s.still(top, |p| skin::sweater(p))?;
+                for _ in 0..((units(area.w) / 40.0) as usize).min(50) {
+                    let x = left + rng.between(0.02, 0.98) * area.w;
+                    let sp = Spec { size: (4.0, 4.0), along: (top - 6.0 * scale, area.y - 4.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
+                    let extra = Extra { period: Some(rng.between(6.0, 11.0)), fade: Some(0.9), sway: 8.0 * scale };
+                    s.add_with(sp, extra, &mut rng, |p| skin::sparkle(p))?;
+                }
+                // The lights on the pines blink, each in its own time.
+                for x in skin::pines(units(area.w)) {
+                    for (i, (dx, up)) in skin::PINE_LIGHTS.into_iter().enumerate() {
+                        let col = rgb([0xff5a5a, 0xffd25a, 0x7fc4ff][i]);
+                        let (px, py) = (area.x + (x + dx - 2.5) * scale, top + (SCENE - 2.0 - up - 2.5) * scale);
+                        let sp = Spec { size: (5.0, 5.0), along: (px, px), across: py, speed: 1.0, rest: 0.0, shy: false, vertical: false };
+                        let extra = Extra { period: Some(rng.between(1.2, 2.6)), fade: Some(1.0), sway: 0.0 };
+                        s.add_with(sp, extra, &mut rng, move |p| skin::glow(p, col))?;
                     }
                 }
             }
@@ -279,18 +322,17 @@ impl Stage {
     }
 
     fn add(&mut self, sp: Spec, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
-        self.add_with(sp, None, None, rng, draw)
+        self.add_with(sp, Extra::default(), rng, draw)
     }
 
-    /// `period`: seconds for one crossing, if it is not left to the speed. `fade`: how bright it gets while it crosses.
-    fn add_with(&mut self, sp: Spec, period: Option<f32>, fade: Option<f32>, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
+    fn add_with(&mut self, sp: Spec, extra: Extra, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
         let layer = self.gfx.layer()?;
         layer.paint(sp.size.0, sp.size.1, self.scale, draw)?;
         let holder = self.gfx.compositor.CreateContainerVisual()?;
         holder.Children()?.InsertAtTop(&layer.visual)?;
         self.root.Children()?.InsertAtTop(&holder)?;
         let (from, to) = sp.along;
-        let secs = period.unwrap_or_else(|| ((to - from).abs() / sp.speed).max(4.0));
+        let secs = extra.period.unwrap_or_else(|| ((to - from).abs() / sp.speed).max(4.0));
         self.movers.push(Mover {
             holder,
             layer,
@@ -303,7 +345,8 @@ impl Stage {
             rest: sp.rest,
             size: (sp.size.0 * self.scale, sp.size.1 * self.scale),
             shy: sp.shy,
-            fade,
+            fade: extra.fade,
+            sway: extra.sway,
             scared: Cell::new(None),
         });
         Ok(())
@@ -357,6 +400,17 @@ impl Stage {
                     a.SetDelayTime(delay)?;
                     a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
                     m.holder.StartAnimation(axis, &a)?;
+                }
+                if m.sway != 0.0 && m.vertical {
+                    // Two swings to every fall.
+                    let x = c.CreateScalarKeyFrameAnimation()?;
+                    for (t, dx) in [(0.0, 0.0), (0.25, m.sway), (0.5, 0.0), (0.75, -m.sway), (1.0, 0.0)] {
+                        x.InsertKeyFrame(t, m.across + dx)?;
+                    }
+                    x.SetDuration(span(Duration::from_secs_f32(m.secs * 0.5)))?;
+                    x.SetDelayTime(delay)?;
+                    x.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                    m.holder.StartAnimation(h!("Offset.X"), &x)?;
                 }
                 if let Some(peak) = m.fade {
                     // Dark until its turn, then up to `peak` and slowly out again.
