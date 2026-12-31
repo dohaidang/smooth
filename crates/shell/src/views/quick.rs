@@ -333,8 +333,15 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
     // Some languages need a little more room. Smaller letters are a little wider in proportion.
     let size = (10.8 * (name.w - 1.0) / ui.p.measure(short, 10.8, 400)).clamp(9.6, 10.8);
     ui.center(short, name, size, 400, if lit { c.on_accent } else { c.dim });
+    let contrast = ui.st.contrast.is_some();
     let s = ui.spot(r, label, 15.0, act);
     s.alt = page(t);
+    if t == Tile::Theme && on.is_none() {
+        let explanation =
+            if contrast { tr("A contrast theme is switched on in Windows, so its colours are used here too.") } else { tr("Preset colours are active. Choose Smooth to customise them.") };
+        s.detail = explanation.into();
+        s.tip = Some(explanation.into());
+    }
     if let Some(v) = on {
         s.role = Role::Toggle(v);
     }
@@ -409,6 +416,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
             let on = st.timer.as_ref().is_some_and(|t| t.focus);
             (Some(on), if on { Act::TimerStop } else { Act::Focus })
         }
+        Tile::Theme if st.contrast.is_some() || st.cfg.look.preset.spec().tuning == smooth_core::themes::Tuning::Fixed => (None, Act::Open(What::Settings(Page::Look))),
         Tile::Theme => {
             name = if dark { tr("Dark") } else { tr("Light") };
             (Some(dark), Act::Set(Rc::new(move |c| c.look.theme = if dark { Theme::Light } else { Theme::Dark })))
@@ -915,6 +923,49 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theme_tile_only_toggles_colours_that_can_change() {
+        use crate::ui::tests::{screen, state, Easel};
+        use smooth_core::themes::{Tuning, THEMES};
+        let easel = Easel::new();
+        let mut st = state();
+        st.cfg.quick.tiles = vec![Tile::Theme];
+        let ctx = screen(1080.0);
+        for theme in THEMES {
+            for dark in [false, true] {
+                st.cfg.look.preset = theme.id;
+                st.colour(dark, st.accent);
+                let out = easel.draw(&st, ctx, size(&st, ctx, Quick::Main), |ui| draw(ui, Quick::Main));
+                let spot = out.spots.iter().find(|s| s.r.h == SMALL.1).unwrap();
+                if theme.tuning == Tuning::Fixed {
+                    assert_eq!(spot.label, tr("Theme"));
+                    assert!(matches!(spot.role, Role::Button));
+                    assert!(matches!(spot.act, Act::Open(What::Settings(Page::Look))));
+                    assert!(spot.tip.is_some() && !spot.detail.is_empty());
+                } else {
+                    assert!(matches!(spot.role, Role::Toggle(v) if v == st.pal.dark));
+                    let Act::Set(change) = &spot.act else { panic!("adaptive theme must toggle") };
+                    let mut cfg = st.cfg.clone();
+                    change(&mut cfg);
+                    assert_eq!(cfg.look.theme, if st.pal.dark { Theme::Light } else { Theme::Dark });
+                    assert_eq!(cfg.look.preset, theme.id);
+                }
+            }
+        }
+        st.cfg.look.preset = smooth_core::themes::ThemeId::Smooth;
+        st.contrast = Some(smooth_core::color::Contrast {
+            window: smooth_core::color::Color::BLACK,
+            text: smooth_core::color::Color::WHITE,
+            highlight: smooth_core::color::Color::WHITE,
+            highlight_text: smooth_core::color::Color::BLACK,
+            link: smooth_core::color::Color::WHITE,
+        });
+        let out = easel.draw(&st, ctx, size(&st, ctx, Quick::Main), |ui| draw(ui, Quick::Main));
+        let spot = out.spots.iter().find(|s| s.r.h == SMALL.1).unwrap();
+        assert!(matches!(spot.act, Act::Open(What::Settings(Page::Look))));
+        assert_eq!(spot.tip.as_deref(), Some(tr("A contrast theme is switched on in Windows, so its colours are used here too.")));
+    }
 
     #[test]
     fn every_paired_device_answers_a_click() {
