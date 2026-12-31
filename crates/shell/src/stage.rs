@@ -101,8 +101,6 @@ pub struct Stage {
     since: Cell<Instant>,
 }
 
-const FISH: [u32; 6] = [0xff9f5a, 0xffd25a, 0xff6f7d, 0x9fe08a, 0x7fc4ff, 0xf4f4f4];
-
 /// What a mover may have besides a line to cross.
 #[derive(Default)]
 struct Extra {
@@ -195,12 +193,12 @@ impl Stage {
                 s.still = Some(tank);
                 let n = ((units(area.w) / 240.0) as usize + 2).min(8);
                 for i in 0..n {
-                    let k = rng.between(0.8, 1.4);
-                    let (w, h) = (22.0 * k, 12.0 * k);
+                    let k = rng.between(0.8, 1.1);
+                    let (w, h) = (34.0 * k, 23.0 * k);
                     let flip = i % 2 == 1;
-                    let col = rgb(FISH[i % FISH.len()]);
-                    let y = top + rng.between(5.0, SCENE - 14.0 - h) * scale;
-                    let speed = rng.between(16.0, 38.0) * scale;
+                    let col = rgb(skin::FISH_COLOURS[i % skin::FISH_COLOURS.len()]);
+                    let y = top + rng.between(3.0, SCENE - 4.0 - h) * scale;
+                    let speed = rng.between(10.0, 22.0) * scale;
                     let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
                     let sp = Spec { size: (w, h), along, across: y, speed, rest: (i as f32 + rng.next() * 0.5) / n as f32, shy: true, vertical: false };
                     s.add(sp, &mut rng, move |p| skin::fish(p, col, flip))?;

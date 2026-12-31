@@ -593,8 +593,13 @@ fn look(l: &mut List) {
                 let body = rect(q.x, q.bottom() - 40.0, q.w, 40.0);
                 let scene = rect(q.x - 120.0, body.y - crate::skin::SCENE + 1.0, 360.0, crate::skin::SCENE);
                 l.ui.p.clip(q);
-                l.ui.p.inner(body, |b| crate::skin::body(b, &skin));
-                l.ui.p.inner(scene, |s| crate::skin::preview(s, &skin, 15.0));
+                if skin.stage == Some(crate::skin::Kind::Aquarium) {
+                    // The aquarium is a continuous pane, so its thumbnail must include the fish, not just the base.
+                    l.ui.p.inner(q, |s| crate::skin::preview(s, &skin, 15.0));
+                } else {
+                    l.ui.p.inner(body, |b| crate::skin::body(b, &skin));
+                    l.ui.p.inner(scene, |s| crate::skin::preview(s, &skin, 15.0));
+                }
                 l.ui.p.unclip();
             } else {
                 l.ui.p.fill_gradient(q, radius, &[(0.0, p.tint.0), (1.0, p.tint.1)], false);

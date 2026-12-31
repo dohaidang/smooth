@@ -108,7 +108,7 @@ pub fn named(name: &str) -> Option<Skin> {
             land: Some(Land { far: rgb(0x2a4a52), near: rgb(0x1d3a40), tree: rgb(0x1f4d3a), wood: rgb(0x1a2a30), roof: rgb(0x2b1f22), sun: rgb(0xffd27a), landmark: Landmark::Pagoda }),
             stage: Some(Kind::Riverside),
         },
-        "aquarium" => Skin { body: (rgb(0x1c7396), rgb(0x104868)), tone: rgb(0xcdf3ff).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
+        "aquarium" => Skin { body: (rgb(0x14515b), rgb(0x082b38)), tone: rgb(0x91e4dd).alpha(0.08), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
         "dew" => Skin { body: (rgb(0x3a6b53), rgb(0x244a38)), tone: rgb(0xd8f5e0), pattern: Pattern::Dew, stage: Some(Kind::Dew), ..NONE },
         "savanna" => Skin { body: (rgb(0x7a5a2a), rgb(0x5a4018)), tone: rgb(0xf5d18a).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Savanna), ..NONE },
         "cafe" => Skin { body: (rgb(0x4a3426), rgb(0x2f2018)), tone: rgb(0x1e120a), pattern: Pattern::Wood, stage: Some(Kind::Cafe), ..NONE },
@@ -183,6 +183,15 @@ pub fn body(p: &Painter, s: &Skin) {
         Pattern::Hatch => hatch(p, &a, &mut rng, s.tone),
         Pattern::Filament => filament(p, &a, s.tone),
         Pattern::Mesh => mesh(p, &a, s.tone),
+        Pattern::Water if s.stage == Some(Kind::Aquarium) => {
+            // The quiet lower pane keeps labels legible; ornament belongs above the icons.
+            for i in 0..(a.w / 120.0) as usize + 1 {
+                let x = i as f32 * 120.0;
+                p.contours(&[vec![(x, 0.0), (x + 15.0, 0.0), (x + 55.0, a.h), (x + 25.0, a.h)]], rect(0.0, 0.0, 0.0, 0.0), s.tone.alpha(0.035));
+            }
+            p.fill_gradient(rect(0.0, a.h - 5.0, a.w, 5.0), 0.0, &[(0.0, rgb(0x072b33).alpha(0.0)), (1.0, rgb(0x041b24))], false);
+            p.fill(rect(0.0, a.h - 1.0, a.w, 0.6), 0.0, rgb(0x93d8d1).alpha(0.35));
+        }
         Pattern::Water => water(p, &a, &mut rng, s.tone),
         Pattern::Dew => dew_body(p, &a, &mut rng, s.tone),
         Pattern::Rails => rails(p, &a, s.tone),
@@ -943,9 +952,27 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
         Some(Kind::Aquarium) => {
             tank(p);
             let a = p.area();
-            for (i, (at, y)) in [(0.12, 8.0), (0.3, 18.0), (0.5, 10.0), (0.7, 20.0), (0.88, 12.0)].into_iter().enumerate() {
-                let col = rgb([0xff9f5a, 0xffd25a, 0xff6f7d, 0x9fe08a, 0x7fc4ff][i]);
-                p.inner(rect(a.w * at, y, 22.0, 12.0), |q| fish(q, col, i % 2 == 1));
+            for (i, (at, y)) in [(0.13, 5.0), (0.33, 13.0), (0.52, 6.0), (0.72, 11.0), (0.90, 4.0)].into_iter().enumerate() {
+                if a.w < 180.0 && i != 0 && i != 3 {
+                    continue;
+                }
+                let at = if a.w < 180.0 {
+                    if i == 0 {
+                        0.28
+                    } else {
+                        0.74
+                    }
+                } else {
+                    at
+                };
+                let col = rgb(FISH_COLOURS[i]);
+                p.inner(rect(a.w * at - 16.0, y, 34.0, 23.0), |q| fish(q, col, i % 2 == 1));
+            }
+            for i in 0..(a.w / 170.0) as usize + 1 {
+                for j in 0..3 {
+                    let d = 2.0 + j as f32 * 0.6;
+                    p.inner(rect(i as f32 * 170.0 + 60.0 + (j as f32 * 2.1).sin() * 3.0, 8.0 + j as f32 * 8.0, d, d), |q| bubble(q));
+                }
             }
         }
         Some(Kind::Speakers) => {}
@@ -1033,24 +1060,67 @@ pub fn riverside(p: &Painter, s: &Skin, hour: f32) {
     }
 }
 
-/// The glass of the tank above the bar: water, sand and weed.
+/// Warm fish are the focal point against the cool, planted tank. Shared by the preview and live stage.
+pub const FISH_COLOURS: [u32; 6] = [0xf5a439, 0xe9eddf, 0xe87342, 0x78bfc5, 0xf1c85b, 0xdbe8dc];
+
+/// A softly edged leaf; all geometry is cached in the still layer, never rebuilt per frame.
+fn water_leaf(p: &Painter, start: (f32, f32), end: (f32, f32), width: f32, col: Color) {
+    let (dx, dy) = (end.0 - start.0, end.1 - start.1);
+    let len = dx.hypot(dy).max(0.001);
+    let mut points = Vec::with_capacity(18);
+    for side in [-1.0, 1.0] {
+        for step in 0..=8 {
+            let t = if side < 0.0 { step as f32 / 8.0 } else { 1.0 - step as f32 / 8.0 };
+            let swell = (t * std::f32::consts::PI).sin() * width * side;
+            points.push((start.0 + dx * t - dy / len * swell, start.1 + dy * t + dx / len * swell));
+        }
+    }
+    p.contours(&[points], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// A planted glass aquarium: clear water, layered foliage and a fine gravel bed.
 pub fn tank(p: &Painter) {
     let a = p.area();
-    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xa6e8ff).alpha(0.10)), (1.0, rgb(0x2fa6d4).alpha(0.38))], false);
-    p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(0.5));
-    p.fill(rect(0.0, a.h - 4.0, a.w, 4.0), 0.0, rgb(0xd9c28a).alpha(0.85));
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0x387e87).alpha(0.94)), (0.35, rgb(0x226671)), (1.0, rgb(0x13444b))], false);
+    // Slanting shafts of light, not repeated horizontal stripes.
+    for i in 0..(a.w / 180.0) as usize + 1 {
+        let x = i as f32 * 180.0 + 35.0;
+        p.contours(&[vec![(x, 1.0), (x + 20.0, 1.0), (x + 62.0, a.h), (x + 33.0, a.h)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0xb5efe2).alpha(0.055));
+    }
     let mut rng = Rng(0x51ed_270b);
-    let mut x = 30.0;
+    let mut x = 8.0;
     while x < a.w {
-        // A tuft of three blades, leaning a little.
-        for lean in [-4.0, 0.0, 4.0] {
-            let h = rng.between(12.0, 24.0);
-            let tip = lean + rng.between(-2.0, 2.0);
-            let base = a.h - 4.0;
-            let blade = vec![(x - 1.4 + lean * 0.3, base), (x + tip * 0.5 - 1.0, base - h * 0.55), (x + tip, base - h), (x + tip * 0.5 + 1.2, base - h * 0.55), (x + 1.4 + lean * 0.3, base)];
-            p.contours(&[blade], rect(0.0, 0.0, 0.0, 0.0), rgb(0x2e9d5a).alpha(0.8));
+        let base = a.h - 3.0;
+        // Unequal clusters give the fish open water between planted islands.
+        for stem in 0..5 {
+            let sx = x + stem as f32 * 5.0;
+            let h = rng.between(13.0, 33.0).min(a.h - 4.0);
+            let lean = rng.between(-9.0, 9.0);
+            let col = rgb([0x267f73, 0x559d76, 0x8bbd80, 0x366f62, 0xb29779][stem]);
+            water_leaf(p, (sx, base), (sx + lean, base - h), 0.55, col);
+            for leaf in 1..=5 {
+                let t = leaf as f32 / 6.0;
+                let root = (sx + lean * t, base - h * t);
+                for side in [-1.0, 1.0] {
+                    let span = (1.0 - t * 0.65) * 7.0;
+                    let tip = (root.0 + side * span, root.1 - span * 0.8);
+                    water_leaf(p, root, tip, span * 0.28, col);
+                    water_leaf(p, root, tip, 0.18, rgb(0xd6e9a1).alpha(0.35));
+                }
+            }
         }
-        x += rng.between(90.0, 170.0);
+        // Subdued stone shoulders anchor the plants to the substrate.
+        p.fill_gradient(rect(x + 7.0, base - 5.0, 17.0, 7.0), 3.0, &[(0.0, rgb(0x718d80)), (1.0, rgb(0x304d49))], false);
+        x += rng.between(65.0, 125.0);
+    }
+    p.fill_gradient(rect(0.0, a.h - 3.0, a.w, 3.0), 0.0, &[(0.0, rgb(0x8d9b79)), (1.0, rgb(0x334d45))], false);
+    for _ in 0..(a.w * 1.2) as usize {
+        p.circle(rng.between(0.0, a.w), rng.between(a.h - 2.8, a.h - 0.4), rng.between(0.25, 0.65), rgb(0xe1d4a6).alpha(rng.between(0.15, 0.6)));
+    }
+    p.fill(rect(0.0, 0.0, a.w, 0.8), 0.0, rgb(0xd0fff4).alpha(0.8));
+    p.fill(rect(0.0, 2.0, a.w, 0.5), 0.0, Color::WHITE.alpha(0.2));
+    for i in 0..(a.w / 75.0) as usize {
+        p.fill(rect(i as f32 * 75.0 + 12.0, 1.0, 24.0, 0.5), 0.0, Color::WHITE.alpha(0.45));
     }
 }
 
@@ -1058,13 +1128,37 @@ pub fn tank(p: &Painter) {
 pub fn fish(p: &Painter, col: Color, flip: bool) {
     let a = p.area();
     let (w, h) = (a.w, a.h);
-    let fx = |x: f32| if flip { w - x * w / 22.0 } else { x * w / 22.0 };
-    let fy = |y: f32| y * h / 12.0;
-    let body = [(2.0, 6.0), (8.0, 1.5), (15.0, 2.0), (19.0, 6.0), (15.0, 10.0), (8.0, 10.5)].map(|(x, y)| (fx(x), fy(y)));
-    let tail = [(0.0, 2.0), (5.0, 6.0), (0.0, 10.0)].map(|(x, y)| (fx(x), fy(y)));
-    p.contours(&[body.to_vec()], rect(0.0, 0.0, 0.0, 0.0), col);
-    p.contours(&[tail.to_vec()], rect(0.0, 0.0, 0.0, 0.0), col.mix(Color::BLACK, 0.2));
-    p.circle(fx(16.0), fy(5.0), 0.9, Color::BLACK.alpha(0.8));
+    let fx = |x: f32| if flip { w - x * w / 34.0 } else { x * w / 34.0 };
+    let fy = |y: f32| y * h / 23.0;
+    let polygon = |pts: &[(f32, f32)], c| p.contours(&[pts.iter().map(|&(x, y)| (fx(x), fy(y))).collect()], rect(0.0, 0.0, 0.0, 0.0), c);
+    let cream = rgb(0xfff0cb);
+    // Translucent fan tail, dorsal and ventral fins, each with fine rays.
+    polygon(&[(12.0, 11.0), (7.0, 8.0), (1.0, 3.0), (2.5, 9.0), (4.0, 11.5), (2.0, 15.0), (1.0, 20.0), (8.0, 16.0), (12.0, 13.0)], col.mix(cream, 0.35).alpha(0.85));
+    polygon(&[(13.0, 9.0), (12.0, 3.0), (17.0, 1.0), (23.0, 7.0)], col.mix(cream, 0.2));
+    polygon(&[(13.0, 15.0), (15.0, 21.0), (20.0, 19.0), (24.0, 15.0)], col.mix(cream, 0.4).alpha(0.8));
+    for y in [5.0, 8.0, 12.0, 16.0, 18.0] {
+        water_leaf(p, (fx(11.0), fy(12.0)), (fx(2.5), fy(y)), 0.16 * h / 23.0, col.mix(Color::BLACK, 0.22).alpha(0.6));
+    }
+    // Horizontal chords form a smooth shaded body without new raster assets.
+    for row in 0..24 {
+        let t = row as f32 / 24.0;
+        let y = 6.2 + t * 11.5;
+        let half = (1.0 - (t * 2.0 - 1.0).powi(2)).max(0.0).sqrt() * 10.4;
+        let shade = col.mix(cream, (t * 0.7).min(0.55));
+        polygon(&[(21.0 - half, y), (21.0 + half, y), (21.0 + half, y + 0.6), (21.0 - half, y + 0.6)], shade);
+    }
+    for row in 0..3 {
+        for c in 0..4 {
+            let x = 14.0 + c as f32 * 2.8 + (row % 2) as f32;
+            let y = 9.0 + row as f32 * 2.5;
+            p.arc(fx(x), fy(y), h * 0.055, 0.35, 0.1, 0.45, col.mix(Color::BLACK, 0.22).alpha(0.45));
+        }
+    }
+    water_leaf(p, (fx(25.0), fy(8.0)), (fx(24.0), fy(16.0)), w * 0.016, col.mix(Color::BLACK, 0.32).alpha(0.65));
+    polygon(&[(22.0, 12.0), (17.0, 14.0), (16.0, 18.0), (21.0, 16.0)], cream.alpha(0.7));
+    p.circle(fx(28.0), fy(10.4), h * 0.075, cream);
+    p.circle(fx(28.4), fy(10.4), h * 0.046, rgb(0x172a2b));
+    p.circle(fx(28.6), fy(10.0), h * 0.015, Color::WHITE);
 }
 
 pub fn boat(p: &Painter) {
