@@ -586,11 +586,22 @@ fn look(l: &mut List) {
             // A small dock preview, drawn from the same palette as the real surface.
             let radius = 9.0 * id.radius_scale();
             l.ui.p.fill_gradient(q, radius, &[(0.0, smooth_core::color::Color::parse("#517C98").unwrap()), (1.0, smooth_core::color::Color::parse("#B99C86").unwrap())], true);
-            l.ui.p.fill_gradient(q, radius, &[(0.0, p.tint.0), (1.0, p.tint.1)], false);
-            l.ui.p.stroke(q, radius, 1.0, p.rim.0);
-            for i in 0..4 {
-                l.ui.p.fill(rect(q.x + 10.0 + i as f32 * 23.0, q.cy() - 8.0, 16.0, 16.0), 4.0, if i == 1 { p.accent } else { p.text.alpha(0.5) });
+            if let Some(skin) = theme.art.and_then(crate::skin::named) {
+                // What the theme paints, as far as the card has room: the body, and the scene on it. The scene is wider than the
+                // card, so it is shifted to show a part with something in it.
+                let body = rect(q.x, q.bottom() - 40.0, q.w, 40.0);
+                let scene = rect(q.x - 120.0, body.y - crate::skin::SCENE + 1.0, 360.0, crate::skin::SCENE);
+                l.ui.p.clip(q);
+                l.ui.p.inner(body, |b| crate::skin::body(b, &skin));
+                l.ui.p.inner(scene, |s| crate::skin::preview(s, &skin, 15.0));
+                l.ui.p.unclip();
+            } else {
+                l.ui.p.fill_gradient(q, radius, &[(0.0, p.tint.0), (1.0, p.tint.1)], false);
+                for i in 0..4 {
+                    l.ui.p.fill(rect(q.x + 10.0 + i as f32 * 23.0, q.cy() - 8.0, 16.0, 16.0), 4.0, if i == 1 { p.accent } else { p.text.alpha(0.5) });
+                }
             }
+            l.ui.p.stroke(q, radius, 1.0, p.rim.0);
             if on {
                 l.ui.p.icon(g::CHECK, rect(q.right() - 18.0, q.y - 5.0, 20.0, 20.0), 12.0, p.accent);
             }

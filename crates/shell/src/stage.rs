@@ -55,6 +55,8 @@ struct Mover {
     size: (f32, f32),
     /// It keeps away from the pointer.
     shy: bool,
+    /// It comes and goes while it crosses: how bright it gets at most.
+    fade: Option<f32>,
     scared: Cell<Option<Instant>>,
 }
 
@@ -192,6 +194,62 @@ impl Stage {
                     s.add(sp, &mut rng, |p| skin::bubble(p))?;
                 }
             }
+            Kind::Dew => {
+                s.still(top, |p| skin::dew(p))?;
+                // Mist drifting slowly, and the dew catching the light here and there.
+                for i in 0..(units(area.w) / 600.0) as usize + 1 {
+                    let w = rng.between(80.0, 120.0);
+                    let sp = Spec {
+                        size: (w, w * 0.3),
+                        along: (left - w * scale, right),
+                        across: top + rng.between(4.0, 14.0) * scale,
+                        speed: rng.between(3.0, 6.0) * scale,
+                        rest: (i as f32 * 0.43 + 0.15) % 1.0,
+                        shy: false,
+                        vertical: false,
+                    };
+                    s.add(sp, &mut rng, |p| skin::cloud(p, 0.22))?;
+                }
+                for _ in 0..((units(area.w) / 70.0) as usize).min(24) {
+                    let x = left + rng.between(0.02, 0.98) * area.w;
+                    let y = area.y - rng.between(2.0, 12.0) * scale;
+                    let sp = Spec { size: (4.0, 4.0), along: (x, x), across: y, speed: 1.0, rest: 0.0, shy: false, vertical: false };
+                    let period = rng.between(2.5, 5.5);
+                    s.add_with(sp, Some(period), Some(1.0), &mut rng, |p| skin::sparkle(p))?;
+                }
+            }
+            Kind::Savanna => {
+                s.still(top, |p| skin::savanna(p))?;
+                for i in 0..((units(area.w) / 380.0) as usize + 1).min(6) {
+                    let k = rng.between(1.0, 1.3);
+                    let (w, h) = (28.0 * k, 16.0 * k);
+                    let flip = i % 2 == 1;
+                    let col = rgb(if i % 3 == 0 { 0x5a3d1a } else { 0x6b4a22 });
+                    let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
+                    let sp = Spec { size: (w, h), along, across: area.y - (h - 2.0) * scale, speed: rng.between(6.0, 11.0) * scale, rest: (i as f32 * 0.31 + 0.1) % 1.0, shy: false, vertical: false };
+                    s.add(sp, &mut rng, move |p| skin::gazelle(p, col, flip))?;
+                }
+            }
+            Kind::Cafe => {
+                s.still(top, |p| skin::cafe(p))?;
+                // Steam rises from every cup, three wisps each, one after the other.
+                for cup in skin::cups(units(area.w)) {
+                    for _ in 0..3 {
+                        let x = area.x + (cup + rng.between(-3.0, 3.0)) * scale - 3.0 * scale;
+                        let sp = Spec { size: (6.0, 10.0), along: (top + 19.0 * scale, top - 6.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
+                        let period = rng.between(3.2, 4.8);
+                        s.add_with(sp, Some(period), Some(0.7), &mut rng, |p| skin::steam(p))?;
+                    }
+                }
+            }
+            Kind::Train => {
+                s.still(top, |p| skin::rail_scene(p))?;
+                // One train, as long as the dock lets it be, crossing from end to end.
+                let carriages = ((units(area.w) * 0.4 / 38.0) as usize).clamp(3, 14);
+                let len = 32.0 + 38.0 * carriages as f32;
+                let sp = Spec { size: (len, 14.0), along: (left - len * scale, right), across: area.y - 14.0 * scale, speed: 55.0 * scale, rest: 0.35, shy: false, vertical: false };
+                s.add(sp, &mut rng, |p| skin::train(p))?;
+            }
             Kind::Speakers => {
                 // Five bars on each cone, standing on the same line.
                 let cy = area.y + area.h / 2.0;
@@ -212,19 +270,27 @@ impl Stage {
         }
         for m in &s.movers {
             m.place(m.from + m.rest * (m.to - m.from))?;
-            m.holder.SetIsVisible(m.shy || !m.vertical)?;
+            m.holder.SetIsVisible(Self::shows_at_rest(m))?;
+            if let Some(peak) = m.fade {
+                m.holder.SetOpacity(peak * 0.6)?;
+            }
         }
         Ok(s)
     }
 
     fn add(&mut self, sp: Spec, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
+        self.add_with(sp, None, None, rng, draw)
+    }
+
+    /// `period`: seconds for one crossing, if it is not left to the speed. `fade`: how bright it gets while it crosses.
+    fn add_with(&mut self, sp: Spec, period: Option<f32>, fade: Option<f32>, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
         let layer = self.gfx.layer()?;
         layer.paint(sp.size.0, sp.size.1, self.scale, draw)?;
         let holder = self.gfx.compositor.CreateContainerVisual()?;
         holder.Children()?.InsertAtTop(&layer.visual)?;
         self.root.Children()?.InsertAtTop(&holder)?;
         let (from, to) = sp.along;
-        let secs = ((to - from).abs() / sp.speed).max(4.0);
+        let secs = period.unwrap_or_else(|| ((to - from).abs() / sp.speed).max(4.0));
         self.movers.push(Mover {
             holder,
             layer,
@@ -237,9 +303,25 @@ impl Stage {
             rest: sp.rest,
             size: (sp.size.0 * self.scale, sp.size.1 * self.scale),
             shy: sp.shy,
+            fade,
             scared: Cell::new(None),
         });
         Ok(())
+    }
+
+    /// The part of the scene that stands still, painted over the whole width above the bar.
+    fn still(&mut self, top: f32, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
+        let layer = self.gfx.layer()?;
+        layer.paint(self.area.w / self.scale, SCENE, self.scale, draw)?;
+        layer.visual.SetOffset(v3(self.area.x, top))?;
+        self.root.Children()?.InsertAtTop(&layer.visual)?;
+        self.still = Some(layer);
+        Ok(())
+    }
+
+    /// Does it show while nothing moves? Bubbles that do not rise are only dots on the glass.
+    fn shows_at_rest(m: &Mover) -> bool {
+        m.shy || !m.vertical || m.fade.is_some()
     }
 
     pub fn mount(&self, above: &ContainerVisual) -> Result<()> {
@@ -263,21 +345,40 @@ impl Stage {
         let c = &self.gfx.compositor;
         for m in &self.movers {
             let axis = if m.vertical { h!("Offset.Y") } else { h!("Offset.X") };
+            let (duration, delay) = (span(Duration::from_secs_f32(m.secs)), span(Duration::from_secs_f32(m.delay)));
             if on {
                 m.place(m.from)?;
-                let a = c.CreateScalarKeyFrameAnimation()?;
-                a.InsertKeyFrame(0.0, m.from)?;
-                a.InsertKeyFrameWithEasingFunction(1.0, m.to, &c.CreateLinearEasingFunction()?)?;
-                a.SetDuration(span(Duration::from_secs_f32(m.secs)))?;
-                a.SetDelayTime(span(Duration::from_secs_f32(m.delay)))?;
-                a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
-                m.holder.StartAnimation(axis, &a)?;
+                // Something that only comes and goes, where it stands, has no way to go.
+                if (m.to - m.from).abs() > 0.5 {
+                    let a = c.CreateScalarKeyFrameAnimation()?;
+                    a.InsertKeyFrame(0.0, m.from)?;
+                    a.InsertKeyFrameWithEasingFunction(1.0, m.to, &c.CreateLinearEasingFunction()?)?;
+                    a.SetDuration(duration)?;
+                    a.SetDelayTime(delay)?;
+                    a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                    m.holder.StartAnimation(axis, &a)?;
+                }
+                if let Some(peak) = m.fade {
+                    // Dark until its turn, then up to `peak` and slowly out again.
+                    m.holder.SetOpacity(0.0)?;
+                    let o = c.CreateScalarKeyFrameAnimation()?;
+                    o.InsertKeyFrame(0.0, 0.0)?;
+                    o.InsertKeyFrame(0.25, peak)?;
+                    o.InsertKeyFrameWithEasingFunction(1.0, 0.0, &c.CreateLinearEasingFunction()?)?;
+                    o.SetDuration(duration)?;
+                    o.SetDelayTime(delay)?;
+                    o.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                    m.holder.StartAnimation(h!("Opacity"), &o)?;
+                }
                 m.holder.SetIsVisible(true)?;
             } else {
                 m.holder.StopAnimation(axis)?;
                 m.place(m.from + m.rest * (m.to - m.from))?;
-                // Bubbles that do not rise are only dots on the glass.
-                m.holder.SetIsVisible(m.shy || !m.vertical)?;
+                if let Some(peak) = m.fade {
+                    m.holder.StopAnimation(h!("Opacity"))?;
+                    m.holder.SetOpacity(peak * 0.6)?;
+                }
+                m.holder.SetIsVisible(Self::shows_at_rest(m))?;
             }
         }
         self.equalise()

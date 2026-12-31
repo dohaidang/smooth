@@ -19,6 +19,10 @@ pub enum ThemeId {
     Speakers,
     Riverside,
     Aquarium,
+    Dew,
+    Savanna,
+    Cafe,
+    Train,
     #[default]
     #[serde(other)]
     Smooth,
@@ -154,6 +158,10 @@ pub const THEMES: &[ThemeSpec] = &[
         art: Some("aquarium"),
         ..BASE
     },
+    ThemeSpec { id: ThemeId::Dew, name: "Morning dew", description: "Mist and dew on a meadow at dawn", group: SCENES, fill: Fill::Solid, radius: 1.0, art: Some("dew"), ..BASE },
+    ThemeSpec { id: ThemeId::Savanna, name: "Savanna", description: "Acacia trees and animals walking by", group: SCENES, fill: Fill::Solid, radius: 0.9, art: Some("savanna"), ..BASE },
+    ThemeSpec { id: ThemeId::Cafe, name: "Morning coffee", description: "Cups with the steam rising", group: SCENES, fill: Fill::Solid, radius: 0.9, art: Some("cafe"), ..BASE },
+    ThemeSpec { id: ThemeId::Train, name: "Reunification train", description: "A train that crosses the dock end to end", group: SCENES, fill: Fill::Solid, radius: 0.8, art: Some("train"), ..BASE },
 ];
 
 impl ThemeId {
@@ -190,6 +198,10 @@ impl ThemeId {
             Self::Speakers => (true, rgb(0x7CE0A3), 0.95),
             Self::Riverside => (true, rgb(0xFFD27A), 0.95),
             Self::Aquarium => (true, rgb(0x8BE3FF), 0.95),
+            Self::Dew => (true, rgb(0xCFF5C2), 0.95),
+            Self::Savanna => (true, rgb(0xFFD58A), 0.95),
+            Self::Cafe => (true, rgb(0xF0C48D), 0.95),
+            Self::Train => (true, rgb(0xFFD35A), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -213,7 +225,19 @@ impl ThemeId {
                 p.glow = accent.alpha(0.09);
             }
             // Painted bodies: the colour here is the middle of what the shell paints, so that the text on it can be checked.
-            Self::Slate | Self::Wood | Self::Tile | Self::Lacquer | Self::Graphite | Self::Filament | Self::Speakers | Self::Riverside | Self::Aquarium => {
+            Self::Slate
+            | Self::Wood
+            | Self::Tile
+            | Self::Lacquer
+            | Self::Graphite
+            | Self::Filament
+            | Self::Speakers
+            | Self::Riverside
+            | Self::Aquarium
+            | Self::Dew
+            | Self::Savanna
+            | Self::Cafe
+            | Self::Train => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -235,6 +259,10 @@ impl ThemeId {
             Self::Speakers => 0x232427,
             Self::Riverside => 0x265D68,
             Self::Aquarium => 0x17608A,
+            Self::Dew => 0x2F5A47,
+            Self::Savanna => 0x6B4E22,
+            Self::Cafe => 0x3B2A20,
+            Self::Train => 0x2B4A6A,
             _ => 0x202020,
         })
     }
@@ -267,7 +295,7 @@ mod tests {
     fn every_theme_is_listed_once_and_described() {
         // A theme that is not in the list would be shown as Smooth, so each one is named here.
         use ThemeId::*;
-        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium];
+        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");
         for id in all {

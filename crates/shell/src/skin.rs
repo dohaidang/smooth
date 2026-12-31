@@ -19,6 +19,8 @@ pub enum Pattern {
     Filament,
     Mesh,
     Water,
+    Dew,
+    Rails,
 }
 
 /// What the stage puts on the scene and keeps moving.
@@ -27,6 +29,10 @@ pub enum Kind {
     Riverside,
     Aquarium,
     Speakers,
+    Dew,
+    Savanna,
+    Cafe,
+    Train,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -92,6 +98,10 @@ pub fn named(name: &str) -> Option<Skin> {
             stage: Some(Kind::Riverside),
         },
         "aquarium" => Skin { body: (rgb(0x1f7fa3), rgb(0x0f4565)), tone: rgb(0xcdf3ff).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
+        "dew" => Skin { body: (rgb(0x3a6b53), rgb(0x244a38)), tone: rgb(0xd8f5e0), pattern: Pattern::Dew, stage: Some(Kind::Dew), ..NONE },
+        "savanna" => Skin { body: (rgb(0x7a5a2a), rgb(0x5a4018)), tone: rgb(0xf5d18a).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Savanna), ..NONE },
+        "cafe" => Skin { body: (rgb(0x4a3426), rgb(0x2f2018)), tone: rgb(0x1e120a), pattern: Pattern::Wood, stage: Some(Kind::Cafe), ..NONE },
+        "train" => Skin { body: (rgb(0x35557a), rgb(0x233a58)), tone: rgb(0xdfe8f2), pattern: Pattern::Rails, stage: Some(Kind::Train), ..NONE },
         _ => return None,
     })
 }
@@ -130,6 +140,8 @@ pub fn body(p: &Painter, s: &Skin) {
         Pattern::Filament => filament(p, &a, s.tone),
         Pattern::Mesh => mesh(p, &a, s.tone),
         Pattern::Water => water(p, &a, &mut rng, s.tone),
+        Pattern::Dew => dew_body(p, &a, &mut rng, s.tone),
+        Pattern::Rails => rails(p, &a, s.tone),
     }
     p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(if s.pattern == Pattern::Tile { 0.5 } else { 0.12 }));
 }
@@ -419,6 +431,180 @@ fn drum(p: &Painter, l: &Land, x: f32, base: f32) {
     }
 }
 
+/// Drops of dew on the body, each with a spark of light.
+fn dew_body(p: &Painter, a: &Rect, rng: &mut Rng, light: Color) {
+    for _ in 0..(a.w * a.h / 260.0) as usize {
+        let (x, y, r) = (rng.between(0.0, a.w), rng.between(2.0, a.h), rng.between(0.7, 1.9));
+        p.circle(x, y, r, light.alpha(0.10));
+        p.circle(x - r * 0.3, y - r * 0.3, r * 0.35, Color::WHITE.alpha(0.35));
+    }
+}
+
+/// Two rails, and the sleepers between them.
+fn rails(p: &Painter, a: &Rect, light: Color) {
+    let mut x = 3.0;
+    while x < a.w {
+        p.fill(rect(x, a.h * 0.22, 4.0, a.h * 0.56), 0.0, Color::BLACK.alpha(0.25));
+        x += 12.0;
+    }
+    for y in [a.h * 0.3, a.h * 0.7] {
+        p.fill(rect(0.0, y, a.w, 1.6), 0.0, light.alpha(0.3));
+        p.fill(rect(0.0, y + 1.6, a.w, 0.8), 0.0, Color::BLACK.alpha(0.3));
+    }
+}
+
+// ----- scenes of the first batch: standing still, or given life by the stage -----------------------------------
+
+/// A meadow at dawn: pale hills in the mist, a low sun, and blades of grass with a drop of dew here and there.
+pub fn dew(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xfde7c8).alpha(0.0)), (0.7, rgb(0xfbd9b0).alpha(0.28)), (1.0, rgb(0xcfe8c9).alpha(0.55))], false);
+    for (r, v) in [(26.0, 0.12), (18.0, 0.28), (11.0, 0.7)] {
+        p.circle(a.w * 0.8, a.h - 12.0, r, rgb(0xfff1c9).alpha(v));
+    }
+    hills(p, &a, rgb(0xa9cdb4), 12.0, 7.0, 0.009, 0.6);
+    hills(p, &a, rgb(0x6fa889), 6.0, 5.0, 0.017, 2.4);
+    let mut rng = Rng(0x0dd5_3a11);
+    let mut x = 4.0;
+    while x < a.w {
+        let (h, lean) = (rng.between(5.0, 13.0), rng.between(-3.0, 3.0));
+        p.contours(&[vec![(x - 0.9, a.h), (x + lean, a.h - h), (x + 0.9, a.h)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0x3f8a5e).alpha(0.9));
+        if rng.next() < 0.22 {
+            p.circle(x + lean, a.h - h, 1.1, Color::WHITE.alpha(0.85));
+        }
+        x += rng.between(3.0, 7.0);
+    }
+}
+
+/// Warm light over the plain, a few acacias, and the ground in two layers.
+pub fn savanna(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xffb45a).alpha(0.0)), (1.0, rgb(0xf4a259).alpha(0.5))], false);
+    for (r, v) in [(34.0, 0.18), (24.0, 0.4), (16.0, 0.95)] {
+        p.circle(a.w * 0.22, a.h - 6.0, r, rgb(0xffd27a).alpha(v));
+    }
+    hills(p, &a, rgb(0xb98945), 9.0, 6.0, 0.008, 0.3);
+    hills(p, &a, rgb(0x8a6428), 4.0, 4.0, 0.015, 1.9);
+    let mut rng = Rng(0xacac_1a01);
+    let mut x = 90.0;
+    while x < a.w - 40.0 {
+        let k = rng.between(0.8, 1.3);
+        p.fill(rect(x - k, a.h - 16.0 * k, 2.0 * k, 16.0 * k), 0.0, rgb(0x4a3216));
+        let canopy = [(-16.0, -16.0), (-10.0, -21.0), (10.0, -21.0), (16.0, -16.0), (8.0, -18.0), (-8.0, -18.0)].map(|(dx, dy)| (x + dx * k, a.h + dy * k));
+        p.contours(&[canopy.to_vec()], rect(0.0, 0.0, 0.0, 0.0), rgb(0x2f3d1c));
+        x += rng.between(240.0, 420.0);
+    }
+}
+
+/// An antelope, 28×16, looking to the right, or to the left when `flip`.
+pub fn gazelle(p: &Painter, col: Color, flip: bool) {
+    let a = p.area();
+    let (kx, ky) = (a.w / 28.0, a.h / 16.0);
+    let fx = |x: f32| if flip { a.w - x * kx } else { x * kx };
+    let shape = |v: &[(f32, f32)]| v.iter().map(|&(x, y)| (fx(x), y * ky)).collect::<Vec<_>>();
+    p.contours(&[shape(&[(5.0, 6.0), (19.0, 5.0), (21.0, 9.0), (5.0, 10.0)])], rect(0.0, 0.0, 0.0, 0.0), col);
+    p.contours(&[shape(&[(19.0, 5.0), (24.0, 1.0), (26.0, 2.0), (22.0, 7.0)])], rect(0.0, 0.0, 0.0, 0.0), col);
+    p.contours(&[shape(&[(24.0, 1.0), (28.0, 2.5), (26.0, 4.0)])], rect(0.0, 0.0, 0.0, 0.0), col);
+    p.contours(&[shape(&[(5.0, 6.0), (1.0, 4.0), (5.5, 8.0)])], rect(0.0, 0.0, 0.0, 0.0), col);
+    for x in [6.0, 9.0, 17.0, 20.0] {
+        p.contours(&[shape(&[(x, 9.5), (x + 1.2, 9.5), (x + 0.9, 16.0), (x + 0.2, 16.0)])], rect(0.0, 0.0, 0.0, 0.0), col);
+    }
+    p.contours(&[shape(&[(24.5, 1.5), (24.0, -1.0), (25.2, 1.5)])], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// Where the cups stand on the counter, in units from the left.
+pub fn cups(width: f32) -> Vec<f32> {
+    let mut v = vec![];
+    let mut x = 160.0;
+    while x < width - 60.0 {
+        v.push(x);
+        x += 300.0;
+    }
+    v
+}
+
+/// A counter with cups, and a plant between them.
+pub fn cafe(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xf6e3c8).alpha(0.0)), (1.0, rgb(0xf6e3c8).alpha(0.26))], false);
+    let top = a.h - 3.0;
+    p.fill(rect(0.0, top, a.w, 3.0), 0.0, rgb(0x8b5a2b));
+    p.fill(rect(0.0, top, a.w, 1.0), 0.0, Color::WHITE.alpha(0.2));
+    for x in cups(a.w) {
+        p.contours(&[vec![(x - 9.0, top - 2.0), (x + 9.0, top - 2.0), (x + 7.0, top), (x - 7.0, top)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0xf4efe6));
+        p.contours(&[vec![(x - 6.0, top - 12.0), (x + 6.0, top - 12.0), (x + 5.0, top - 2.0), (x - 5.0, top - 2.0)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0xfaf6ee));
+        p.fill(rect(x - 5.0, top - 12.0, 10.0, 1.5), 0.0, rgb(0x5a3a22));
+        p.stroke(rect(x + 5.0, top - 10.0, 4.5, 6.0), 2.2, 1.2, rgb(0xfaf6ee));
+        // A plant halfway to the next cup.
+        let px = x + 150.0;
+        if px < a.w - 20.0 {
+            p.contours(&[vec![(px - 4.0, top - 6.0), (px + 4.0, top - 6.0), (px + 3.0, top), (px - 3.0, top)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0xb5603a));
+            for lean in [-5.0, 0.0, 5.0] {
+                p.contours(&[vec![(px - 1.0, top - 6.0), (px + lean, top - 17.0 + lean.abs() * 0.6), (px + 1.0, top - 6.0)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0x3f8a5e));
+            }
+        }
+    }
+}
+
+/// A spark of light on a drop: a point with a cross through it.
+pub fn sparkle(p: &Painter) {
+    let a = p.area();
+    p.circle(a.w / 2.0, a.h / 2.0, a.w * 0.2, Color::WHITE);
+    p.fill(rect(a.w / 2.0 - 0.3, 0.0, 0.6, a.h), 0.0, Color::WHITE.alpha(0.85));
+    p.fill(rect(0.0, a.h / 2.0 - 0.3, a.w, 0.6), 0.0, Color::WHITE.alpha(0.85));
+}
+
+/// A puff of steam, as a few circles that fade into each other.
+pub fn steam(p: &Painter) {
+    let a = p.area();
+    for (x, y, r) in [(0.5, 0.75, 0.26), (0.4, 0.5, 0.3), (0.6, 0.28, 0.24)] {
+        p.circle(a.w * x, a.h * y, a.w * r, Color::WHITE.alpha(0.5));
+    }
+}
+
+/// Hills, the sea of the coast far off, and the rails the train runs on.
+pub fn rail_scene(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xbfe0ff).alpha(0.0)), (1.0, rgb(0xbfe0ff).alpha(0.3))], false);
+    hills(p, &a, rgb(0x5d7aa0), 17.0, 12.0, 0.006, 0.9);
+    hills(p, &a, rgb(0x3f7a5a), 6.0, 5.0, 0.016, 2.2);
+    p.fill(rect(0.0, a.h - 1.2, a.w, 1.2), 0.0, rgb(0x2a2a2a).alpha(0.85));
+    let mut x = 2.0;
+    while x < a.w {
+        p.fill(rect(x, a.h - 2.6, 3.0, 1.4), 0.0, rgb(0x4a3a2a).alpha(0.8));
+        x += 7.0;
+    }
+}
+
+/// A train, 14 high, going to the right: a locomotive of 32 and as many carriages of 38 as the width has room for.
+pub fn train(p: &Painter) {
+    let a = p.area();
+    let carriages = ((a.w - 32.0) / 38.0).max(0.0) as usize;
+    for i in 0..carriages {
+        let x = i as f32 * 38.0;
+        p.fill(rect(x + 1.0, 2.0, 36.0, 9.0), 1.2, rgb(0x2b5fa8));
+        p.fill(rect(x + 1.0, 6.4, 36.0, 1.6), 0.0, rgb(0xf2c230));
+        for w in 0..5 {
+            p.fill(rect(x + 4.0 + w as f32 * 6.6, 3.2, 4.2, 2.6), 0.5, rgb(0xcfe8ff));
+        }
+        p.fill(rect(x + 1.0, 1.4, 36.0, 1.0), 0.0, rgb(0x6c7a89));
+        for wx in [6.0, 11.0, 26.0, 31.0] {
+            p.circle(x + wx, 12.4, 1.6, rgb(0x1c1c1c));
+        }
+        p.fill(rect(x + 37.0, 9.0, 1.4, 0.8), 0.0, rgb(0x1c1c1c));
+    }
+    let x = carriages as f32 * 38.0;
+    p.fill(rect(x + 1.0, 4.0, 22.0, 7.0), 1.0, rgb(0xc0392b));
+    p.fill(rect(x + 17.0, 1.2, 9.0, 10.0), 1.0, rgb(0xa8301f));
+    p.fill(rect(x + 18.5, 2.6, 4.5, 3.0), 0.5, rgb(0xcfe8ff));
+    p.fill(rect(x + 5.0, 0.4, 3.0, 4.0), 0.0, rgb(0x2a2a2a));
+    p.circle(x + 5.0, 0.2, 1.8, Color::WHITE.alpha(0.45));
+    p.circle(x + 27.0, 8.0, 1.0, rgb(0xffe27a));
+    for wx in [6.0, 12.0, 19.0, 26.0] {
+        p.circle(x + wx, 12.4, 1.8, rgb(0x1c1c1c));
+    }
+}
+
 /// What stands above the bar in a picture of it: the scene, or what a stage shows when nothing moves. For `--render`.
 pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
     match s.stage {
@@ -433,6 +619,21 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
             }
         }
         Some(Kind::Speakers) => {}
+        Some(Kind::Dew) => dew(p),
+        Some(Kind::Savanna) => {
+            savanna(p);
+            let a = p.area();
+            for (at, flip) in [(0.3, false), (0.62, true)] {
+                p.inner(rect(a.w * at, a.h - 17.0, 28.0, 16.0), |q| gazelle(q, rgb(0x5a3d1a), flip));
+            }
+        }
+        Some(Kind::Cafe) => cafe(p),
+        Some(Kind::Train) => {
+            rail_scene(p);
+            let a = p.area();
+            let len = (a.w * 0.8).min(184.0);
+            p.inner(rect(a.w * 0.1, a.h - 15.0, len, 14.0), |q| train(q));
+        }
     }
 }
 
