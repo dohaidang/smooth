@@ -333,14 +333,17 @@ impl Stage {
             Kind::Place(place) => {
                 s.still(top, |p| places::scene(p, place))?;
                 // Whatever passes goes both ways, in turns.
-                let v = places::vehicle(place);
-                let (w, h) = v.size;
-                for i in 0..((units(area.w) / v.spacing) as usize + 1).min(8) {
-                    let flip = i % 2 == 1;
-                    let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
-                    let draw = v.draw;
-                    let sp = Spec { size: (w, h), along, across: area.y - (h - 1.0) * scale, speed: v.speed * scale, rest: (i as f32 * 0.37 + 0.12) % 1.0, shy: false, vertical: false };
-                    s.add(sp, &mut rng, move |p| draw(p, flip))?;
+                for (kind, v) in places::vehicles(place).into_iter().enumerate() {
+                    let (w, h) = v.size;
+                    for i in 0..((units(area.w) / v.spacing) as usize + 1).min(8) {
+                        let flip = i % 2 == 1;
+                        let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
+                        let draw = v.draw;
+                        let across = area.y - (h - 1.0 + v.height) * scale;
+                        let rest = ((i + kind * 3) as f32 * 0.37 + 0.12) % 1.0;
+                        let sp = Spec { size: (w, h), along, across, speed: v.speed * scale, rest, shy: false, vertical: false };
+                        s.add(sp, &mut rng, move |p| draw(p, flip))?;
+                    }
                 }
                 if places::rainy(place) {
                     for _ in 0..((units(area.w) / 16.0) as usize).min(90) {

@@ -132,6 +132,10 @@ fn place_skin(place: Place) -> Skin {
         Place::London => ((rgb(0x44444c), rgb(0x303036)), Pattern::Slate, rgb(0xffffff)),
         Place::Tokyo => ((rgb(0x262a45), rgb(0x181b30)), Pattern::Rails, rgb(0xdfe8f2)),
         Place::NewYork => ((rgb(0x353840), rgb(0x25272d)), Pattern::Slate, rgb(0xffffff)),
+        Place::Cyberpunk => ((rgb(0x1a1236), rgb(0x0b0818)), Pattern::Filament, rgb(0x4fd6ff)),
+        Place::Space => ((rgb(0x131a3d), rgb(0x080b1c)), Pattern::Dew, rgb(0xbcd0ff)),
+        Place::Empire => ((rgb(0x5a4a3a), rgb(0x3f3328)), Pattern::Slate, rgb(0xffffff)),
+        Place::Dino => ((rgb(0x4f4a3a), rgb(0x353022)), Pattern::Slate, rgb(0xffffff)),
     };
     Skin { body, tone, pattern, land: None, stage: Some(Kind::Place(place)) }
 }
@@ -946,9 +950,10 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
         Some(Kind::Cafe) => cafe(p),
         Some(Kind::Place(place)) => {
             places::scene(p, place);
-            let v = places::vehicle(place);
             let a = p.area();
-            p.inner(rect(a.w * 0.3, a.h - v.size.1, v.size.0, v.size.1), |q| (v.draw)(q, false));
+            for (i, v) in places::vehicles(place).into_iter().enumerate() {
+                p.inner(rect(a.w * (0.3 + i as f32 * 0.18), a.h - v.size.1 - v.height, v.size.0, v.size.1), |q| (v.draw)(q, false));
+            }
         }
         Some(Kind::Tet) => tet(p),
         Some(Kind::Sweater) => sweater(p),

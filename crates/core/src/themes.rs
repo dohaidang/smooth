@@ -35,6 +35,10 @@ pub enum ThemeId {
     London,
     Tokyo,
     NewYork,
+    Cyberpunk,
+    Space,
+    Empire,
+    Dino,
     #[default]
     #[serde(other)]
     Smooth,
@@ -128,6 +132,7 @@ const SCENES: &str = "Scenes";
 const FESTIVE: &str = "Festive";
 const PIXEL: &str = "Pixel";
 const PLACES: &str = "Places";
+const WORLDS: &str = "Worlds";
 
 /// The first one is what an unknown theme falls back to.
 pub const THEMES: &[ThemeSpec] = &[
@@ -220,6 +225,10 @@ pub const THEMES: &[ThemeSpec] = &[
     ThemeSpec { id: ThemeId::London, name: "London", description: "Big Ben, Tower Bridge, a red bus and rain", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("london"), ..BASE },
     ThemeSpec { id: ThemeId::Tokyo, name: "Tokyo", description: "Tokyo Tower, neon signs and a fast train", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("tokyo"), ..BASE },
     ThemeSpec { id: ThemeId::NewYork, name: "New York", description: "Skyscrapers, a bridge and yellow taxis", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("newyork"), ..BASE },
+    ThemeSpec { id: ThemeId::Cyberpunk, name: "Cyberpunk", description: "Neon towers, flying cars and rain", group: WORLDS, fill: Fill::Solid, radius: 0.6, art: Some("cyberpunk"), ..BASE },
+    ThemeSpec { id: ThemeId::Space, name: "Outer space", description: "Planets, stars, a rocket and shooting stars", group: WORLDS, fill: Fill::Solid, radius: 1.0, art: Some("space"), ..BASE },
+    ThemeSpec { id: ThemeId::Empire, name: "Empire", description: "A castle on the hills, knights and a catapult", group: WORLDS, fill: Fill::Solid, radius: 0.7, art: Some("empire"), ..BASE },
+    ThemeSpec { id: ThemeId::Dino, name: "Dinosaurs", description: "A volcano, ferns and dinosaurs passing by", group: WORLDS, fill: Fill::Solid, radius: 0.9, art: Some("dino"), ..BASE },
 ];
 
 impl ThemeId {
@@ -272,6 +281,10 @@ impl ThemeId {
             Self::London => (true, rgb(0xFF8A80), 0.95),
             Self::Tokyo => (true, rgb(0xFF7AB8), 0.95),
             Self::NewYork => (true, rgb(0xFFD36B), 0.95),
+            Self::Cyberpunk => (true, rgb(0xFF4FA0), 0.95),
+            Self::Space => (true, rgb(0x9FC4FF), 0.95),
+            Self::Empire => (true, rgb(0xFFD36B), 0.95),
+            Self::Dino => (true, rgb(0xFFB347), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -319,7 +332,11 @@ impl ThemeId {
             | Self::Paris
             | Self::London
             | Self::Tokyo
-            | Self::NewYork => {
+            | Self::NewYork
+            | Self::Cyberpunk
+            | Self::Space
+            | Self::Empire
+            | Self::Dino => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -357,6 +374,10 @@ impl ThemeId {
             Self::London => 0x3B3B41,
             Self::Tokyo => 0x1F2339,
             Self::NewYork => 0x2D2F36,
+            Self::Cyberpunk => 0x120D24,
+            Self::Space => 0x0F1530,
+            Self::Empire => 0x4C3E30,
+            Self::Dino => 0x403A2A,
             _ => 0x202020,
         })
     }
@@ -391,7 +412,7 @@ mod tests {
         use ThemeId::*;
         let all = [
             Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater, OldTown, RiceField, Hanoi,
-            Saigon, HoiAn, HaLong, Paris, London, Tokyo, NewYork,
+            Saigon, HoiAn, HaLong, Paris, London, Tokyo, NewYork, Cyberpunk, Space, Empire, Dino,
         ];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");

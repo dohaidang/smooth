@@ -16,9 +16,17 @@ pub enum Place {
     London,
     Tokyo,
     NewYork,
+    Cyberpunk,
+    Space,
+    Empire,
+    Dino,
 }
 
-pub const ALL: [(&str, Place); 8] = [
+pub const ALL: [(&str, Place); 12] = [
+    ("cyberpunk", Place::Cyberpunk),
+    ("space", Place::Space),
+    ("empire", Place::Empire),
+    ("dino", Place::Dino),
     ("hanoi", Place::Hanoi),
     ("saigon", Place::Saigon),
     ("hoian", Place::HoiAn),
@@ -269,6 +277,105 @@ pub fn scene(p: &Painter, place: Place) {
                 x += 460.0;
             }
         }
+        Place::Cyberpunk => {
+            haze(p, rgb(0x6a2a9a), rgb(0xff3a9a).alpha(0.28));
+            skyline(p, 0xc4b3, 12.0, 34.0, rgb(0x15102a));
+            // Neon along the roof and one wall of every block, and now and then a holographic panel.
+            let mut rng = Rng(0xce57);
+            for (x, w, h) in blocks(a.w, 0xc4b3, 12.0, 34.0) {
+                let c = if rng.next() < 0.5 { rgb(0x4fd6ff) } else { rgb(0xff4fa0) };
+                p.fill(rect(x, base - h, w, 0.8), 0.0, c.alpha(0.9));
+                p.fill(rect(x, base - h, 0.6, h), 0.0, c.alpha(0.45));
+                if rng.next() < 0.22 && w > 8.0 {
+                    p.fill(rect(x + 1.5, base - h + 3.0, w - 3.0, 5.0), 0.0, c.alpha(0.22));
+                    p.stroke(rect(x + 1.5, base - h + 3.0, w - 3.0, 5.0), 0.0, 0.6, c.alpha(0.8));
+                }
+                if rng.next() < 0.15 {
+                    p.fill(rect(x + w / 2.0 - 0.3, base - h - 6.0, 0.6, 6.0), 0.0, c.alpha(0.8));
+                }
+            }
+        }
+        Place::Space => {
+            haze(p, rgb(0x1a1f4a), rgb(0x3a2a6a).alpha(0.35));
+            // A ringed planet and a smaller one, half under the edge, and a moon with craters.
+            let planet = |p: &Painter, x: f32, y: f32, r: f32, col: Color| {
+                p.circle(x, y, r, col);
+                for k in 1..4 {
+                    let yy = y - r + r * 0.5 * k as f32;
+                    let half = (r * r - (yy - y) * (yy - y)).max(0.0).sqrt();
+                    p.fill(rect(x - half, yy, half * 2.0, 1.4), 0.0, col.mix(Color::BLACK, 0.18));
+                }
+            };
+            let mut x = 120.0;
+            let mut k = 0;
+            while x < a.w {
+                planet(p, x, base + 8.0, 30.0, rgb(0xe0905a));
+                let ring = |rx: f32, ry: f32| -> Vec<(f32, f32)> {
+                    (0..28).map(|i| (x + rx * (i as f32 / 28.0 * std::f32::consts::TAU).cos(), base - 6.0 + ry * (i as f32 / 28.0 * std::f32::consts::TAU).sin())).collect()
+                };
+                p.contours(&[ring(44.0, 7.0), ring(35.0, 4.5)], rect(0.0, 0.0, 0.0, 0.0), rgb(0xf4d9a0).alpha(0.75));
+                planet(p, x + 250.0, base + 10.0, 17.0, rgb(0x4f8fd6));
+                p.circle(x + 330.0, base - 18.0, 5.0, rgb(0xcfd3dc));
+                p.circle(x + 328.0, base - 19.0, 1.0, rgb(0xa9adb8));
+                p.circle(x + 332.0, base - 16.5, 0.8, rgb(0xa9adb8));
+                x += 560.0 + (k % 2) as f32 * 80.0;
+                k += 1;
+            }
+            // The dark rocks of a moon along the bottom.
+            let mut pts: Vec<(f32, f32)> = (0..=(a.w / 6.0) as usize).map(|i| (i as f32 * 6.0, base - 2.0 - 2.0 * ((i as f32 * 0.9).sin() + (i as f32 * 0.31).sin()).abs())).collect();
+            pts.push((a.w, base));
+            pts.push((0.0, base));
+            poly(p, &pts, rgb(0x2a2e44));
+        }
+        Place::Empire => {
+            haze(p, rgb(0xf3c58a), rgb(0xf3a76a).alpha(0.3));
+            let hills: Vec<(f32, f32)> = (0..=(a.w / 8.0) as usize).map(|i| (i as f32 * 8.0, base - 9.0 - 6.0 * ((i as f32 * 0.07).sin() * 0.6 + (i as f32 * 0.19).sin() * 0.4 + 1.0) / 2.0)).collect();
+            let mut pts = hills;
+            pts.push((a.w, base));
+            pts.push((0.0, base));
+            poly(p, &pts, rgb(0x8a7a5a).alpha(0.85));
+            for x in castles(a.w) {
+                let stone = rgb(0x8f8a82);
+                p.fill(rect(x - 10.0, base - 20.0, 20.0, 20.0), 0.0, stone);
+                for i in 0..5 {
+                    p.fill(rect(x - 10.0 + i as f32 * 4.4, base - 23.0, 2.6, 3.0), 0.0, stone);
+                }
+                p.fill(rect(x - 3.0, base - 9.0, 6.0, 9.0), 3.0, rgb(0x2a2418));
+                for dx in [-17.0, 17.0] {
+                    p.fill(rect(x + dx - 3.5, base - 26.0, 7.0, 26.0), 0.0, rgb(0x9d978d));
+                    poly(p, &[(x + dx - 5.0, base - 26.0), (x + dx + 5.0, base - 26.0), (x + dx, base - 36.0)], rgb(0xb0332a));
+                    p.fill(rect(x + dx - 0.2, base - 41.0, 0.5, 5.0), 0.0, rgb(0x3a3a3a));
+                    poly(p, &[(x + dx + 0.3, base - 41.0), (x + dx + 4.5, base - 39.5), (x + dx + 0.3, base - 38.0)], rgb(0x2a4fb8));
+                }
+                // Tents beside the walls.
+                for (dx, col) in [(36.0, 0xd9d2b8), (46.0, 0xb0332a), (56.0, 0xd9d2b8)] {
+                    poly(p, &[(x + dx - 5.0, base), (x + dx + 5.0, base), (x + dx, base - 8.0)], rgb(col));
+                }
+            }
+        }
+        Place::Dino => {
+            haze(p, rgb(0xf2a86a), rgb(0xe8703a).alpha(0.3));
+            let ridge: Vec<(f32, f32)> = (0..=(a.w / 8.0) as usize).map(|i| (i as f32 * 8.0, base - 8.0 - 8.0 * ((i as f32 * 0.05).sin() * 0.5 + (i as f32 * 0.17).sin() * 0.5 + 1.0) / 2.0)).collect();
+            let mut pts = ridge;
+            pts.push((a.w, base));
+            pts.push((0.0, base));
+            poly(p, &pts, rgb(0x7a5a4a).alpha(0.8));
+            for x in volcanoes(a.w) {
+                poly(p, &[(x - 34.0, base), (x - 5.0, base - 30.0), (x + 5.0, base - 30.0), (x + 34.0, base)], rgb(0x4a3a32));
+                poly(p, &[(x - 5.0, base - 30.0), (x + 5.0, base - 30.0), (x + 3.0, base - 27.0), (x - 3.0, base - 27.0)], rgb(0xff6a2a));
+                poly(p, &[(x - 1.0, base - 28.0), (x + 1.5, base - 28.0), (x + 5.0, base - 6.0), (x + 2.0, base - 6.0)], rgb(0xe8452f).alpha(0.8));
+                for (dx, dy, r) in [(-2.0, 34.0, 4.0), (3.0, 38.0, 5.0)] {
+                    p.circle(x + dx, base - dy, r, rgb(0x6a6a72).alpha(0.5));
+                }
+                // Palms and ferns at the foot.
+                for dx in [46.0, 62.0] {
+                    p.fill(rect(x + dx - 0.7, base - 12.0, 1.4, 12.0), 0.0, rgb(0x5a3a22));
+                    for lean in [-7.0, -3.5, 0.0, 3.5, 7.0] {
+                        poly(p, &[(x + dx, base - 12.0), (x + dx + lean, base - 13.0 + lean.abs() * 0.5), (x + dx + lean * 1.3, base - 10.0 + lean.abs() * 0.4), (x + dx, base - 11.0)], rgb(0x2f7d4f));
+                    }
+                }
+            }
+        }
         Place::NewYork => {
             haze(p, rgb(0x7a8cb0), rgb(0xf0a06a).alpha(0.3));
             skyline(p, 0x9e77, 8.0, 26.0, rgb(0x262a38));
@@ -343,7 +450,7 @@ fn eiffel(p: &Painter, x: f32, base: f32) {
 // ----- what passes ---------------------------------------------------------------------------------------------
 
 pub fn rainy(place: Place) -> bool {
-    matches!(place, Place::Hanoi | Place::London)
+    matches!(place, Place::Hanoi | Place::London | Place::Cyberpunk)
 }
 
 /// A streak of rain, 1×8, faint at the top and clear at the bottom.
@@ -358,19 +465,34 @@ pub struct Vehicle {
     pub size: (f32, f32),
     pub speed: f32,
     pub spacing: f32,
+    /// How far above the street it goes, in units: nothing, or high up for what flies.
+    pub height: f32,
     pub draw: fn(&Painter, bool),
 }
 
-pub fn vehicle(place: Place) -> Vehicle {
+const fn on_ground(size: (f32, f32), speed: f32, spacing: f32, draw: fn(&Painter, bool)) -> Vehicle {
+    Vehicle { size, speed, spacing, height: 0.0, draw }
+}
+
+const fn flying(size: (f32, f32), speed: f32, spacing: f32, height: f32, draw: fn(&Painter, bool)) -> Vehicle {
+    Vehicle { size, speed, spacing, height, draw }
+}
+
+/// What passes in front of a place: one or more kinds, each at its own height and speed.
+pub fn vehicles(place: Place) -> Vec<Vehicle> {
     match place {
-        Place::Hanoi => Vehicle { size: (14.0, 11.0), speed: 22.0, spacing: 600.0, draw: moto },
-        Place::Saigon => Vehicle { size: (14.0, 11.0), speed: 30.0, spacing: 360.0, draw: moto },
-        Place::HoiAn => Vehicle { size: (22.0, 7.0), speed: 8.0, spacing: 600.0, draw: sampan },
-        Place::HaLong => Vehicle { size: (24.0, 22.0), speed: 6.0, spacing: 1100.0, draw: junk },
-        Place::Paris => Vehicle { size: (20.0, 8.0), speed: 24.0, spacing: 700.0, draw: |p, f| car(p, f, rgb(0xe8dcc0)) },
-        Place::London => Vehicle { size: (30.0, 17.0), speed: 28.0, spacing: 900.0, draw: bus },
-        Place::Tokyo => Vehicle { size: (110.0, 9.0), speed: 90.0, spacing: 1800.0, draw: bullet },
-        Place::NewYork => Vehicle { size: (20.0, 8.0), speed: 32.0, spacing: 520.0, draw: |p, f| car(p, f, rgb(0xf2c230)) },
+        Place::Hanoi => vec![on_ground((14.0, 11.0), 22.0, 600.0, moto)],
+        Place::Saigon => vec![on_ground((14.0, 11.0), 30.0, 360.0, moto)],
+        Place::HoiAn => vec![on_ground((22.0, 7.0), 8.0, 600.0, sampan)],
+        Place::HaLong => vec![on_ground((24.0, 22.0), 6.0, 1100.0, junk)],
+        Place::Paris => vec![on_ground((20.0, 8.0), 24.0, 700.0, |p, f| car(p, f, rgb(0xe8dcc0)))],
+        Place::London => vec![on_ground((30.0, 17.0), 28.0, 900.0, bus)],
+        Place::Tokyo => vec![on_ground((110.0, 9.0), 90.0, 1800.0, bullet)],
+        Place::NewYork => vec![on_ground((20.0, 8.0), 32.0, 520.0, |p, f| car(p, f, rgb(0xf2c230)))],
+        Place::Cyberpunk => vec![flying((24.0, 7.0), 40.0, 700.0, 8.0, |p, f| hovercar(p, f, rgb(0x4fd6ff))), flying((24.0, 7.0), 70.0, 1100.0, 20.0, |p, f| hovercar(p, f, rgb(0xff4fa0)))],
+        Place::Space => vec![flying((26.0, 8.0), 36.0, 1200.0, 12.0, rocket), flying((18.0, 2.0), 160.0, 800.0, 26.0, streak)],
+        Place::Empire => vec![on_ground((18.0, 14.0), 26.0, 650.0, knight), on_ground((16.0, 12.0), 10.0, 1200.0, catapult)],
+        Place::Dino => vec![on_ground((26.0, 16.0), 14.0, 900.0, trex), on_ground((40.0, 20.0), 8.0, 1400.0, bronto), flying((22.0, 9.0), 42.0, 1000.0, 20.0, ptero)],
     }
 }
 
@@ -392,8 +514,26 @@ pub fn lights(place: Place, width: f32) -> Vec<(f32, f32, Color)> {
             }
             v
         }
-        _ => vec![],
+        Place::Cyberpunk => windows(width, 0xc4b3, 12.0, 34.0, &[0x4fd6ff, 0xff4fa0, 0xffe14f, 0x9a4fff]),
+        Place::Space => {
+            // Stars, each in its place and of its own colour.
+            let mut rng = Rng(0x57a2);
+            (0..((width / 18.0) as usize).min(70)).map(|_| (rng.between(0.0, width), rng.between(2.0, 30.0), rgb([0xffffff, 0xbcd0ff, 0xfff1c9][(rng.next() * 3.0) as usize % 3]))).collect()
+        }
+        Place::Empire => castles(width).into_iter().flat_map(|x| [(x - 6.0, SCENE - 11.0, rgb(0xffb347)), (x + 6.0, SCENE - 11.0, rgb(0xffb347)), (x - 17.0, SCENE - 20.0, rgb(0xffd98a))]).collect(),
+        Place::Dino => volcanoes(width).into_iter().flat_map(|x| [(x - 1.0, SCENE - 29.0, rgb(0xff6a2a)), (x + 2.0, SCENE - 30.0, rgb(0xffb347))]).collect(),
+        Place::Hanoi | Place::HaLong | Place::London => vec![],
     }
+}
+
+/// Where the castles stand, in units from the left.
+pub fn castles(width: f32) -> Vec<f32> {
+    (0..).map(|i| 130.0 + i as f32 * 520.0).take_while(|x| *x < width - 70.0).collect()
+}
+
+/// Where the volcanoes stand, in units from the left.
+pub fn volcanoes(width: f32) -> Vec<f32> {
+    (0..).map(|i| 140.0 + i as f32 * 600.0).take_while(|x| *x < width - 90.0).collect()
 }
 
 /// A motorbike with its rider, 14×11, in a conical hat.
@@ -459,6 +599,110 @@ pub fn bus(p: &Painter, flip: bool) {
     }
     p.fill(r(0.0, 14.0, 30.0, 0.8), 0.0, rgb(0x1c1c1c));
     wheels(p, &[fx(6.0), fx(24.0)], 15.0, 2.0);
+}
+
+/// Points of a picture looking right, turned to look left when `flip`.
+fn turned(pts: &[(f32, f32)], w: f32, flip: bool) -> Vec<(f32, f32)> {
+    pts.iter().map(|&(x, y)| (if flip { w - x } else { x }, y)).collect()
+}
+
+/// A rectangle of a picture looking right, turned to look left when `flip`.
+fn box_at(w: f32, flip: bool, x: f32, y: f32, bw: f32, bh: f32) -> smooth_core::Rect {
+    rect(if flip { w - x - bw } else { x }, y, bw, bh)
+}
+
+/// A flying car, 24×7, with a canopy and a light under it.
+pub fn hovercar(p: &Painter, flip: bool, col: Color) {
+    let w = p.area().w;
+    poly(p, &turned(&[(1.0, 4.5), (5.0, 2.5), (10.0, 1.0), (16.0, 1.0), (21.0, 3.0), (23.0, 4.5), (20.0, 5.2), (3.0, 5.2)], w, flip), rgb(0x2a2a44));
+    poly(p, &turned(&[(9.0, 1.3), (15.0, 1.3), (18.0, 3.0), (8.0, 3.0)], w, flip), rgb(0xaef0ff).alpha(0.8));
+    p.fill(box_at(w, flip, 2.0, 5.5, 20.0, 0.9), 0.0, col.alpha(0.9));
+    p.fill(box_at(w, flip, 1.0, 6.3, 22.0, 0.7), 0.0, col.alpha(0.3));
+    p.fill(box_at(w, flip, 21.0, 3.6, 2.0, 0.8), 0.0, col);
+}
+
+/// A rocket, 26×8, flying to the right with a flame behind it.
+pub fn rocket(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(6.0, 3.0), (0.0, 4.0), (6.0, 5.0)], w, flip), rgb(0xffb347));
+    poly(p, &turned(&[(6.0, 3.4), (2.5, 4.0), (6.0, 4.6)], w, flip), rgb(0xfff1a8));
+    p.fill(box_at(w, flip, 6.0, 2.0, 16.0, 4.0), 2.0, rgb(0xf4f4f8));
+    poly(p, &turned(&[(22.0, 2.0), (26.0, 4.0), (22.0, 6.0)], w, flip), rgb(0xe04030));
+    poly(p, &turned(&[(6.0, 2.0), (2.0, 0.0), (9.0, 2.0)], w, flip), rgb(0xe04030));
+    poly(p, &turned(&[(6.0, 6.0), (2.0, 8.0), (9.0, 6.0)], w, flip), rgb(0xe04030));
+    p.circle(if flip { w - 14.0 } else { 14.0 }, 4.0, 1.0, rgb(0x4fd6ff));
+}
+
+/// A shooting star: a streak that is bright at its head and fades behind.
+pub fn streak(p: &Painter, flip: bool) {
+    let a = p.area();
+    p.fill_gradient(a, a.h / 2.0, &[(0.0, Color::WHITE.alpha(if flip { 0.95 } else { 0.0 })), (1.0, Color::WHITE.alpha(if flip { 0.0 } else { 0.95 }))], true);
+}
+
+/// A knight on a horse, 18×14, with a lance and a shield.
+pub fn knight(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let horse = rgb(0x5a3a22);
+    p.fill(box_at(w, flip, 4.0, 6.0, 10.0, 4.0), 1.5, horse);
+    poly(p, &turned(&[(13.0, 6.0), (16.0, 2.0), (18.0, 3.0), (17.0, 6.0)], w, flip), horse);
+    for x in [5.0, 7.5, 11.0, 13.0] {
+        p.fill(box_at(w, flip, x, 9.0, 1.2, 5.0), 0.0, horse);
+    }
+    p.fill(box_at(w, flip, 8.0, 1.5, 3.0, 5.0), 0.8, rgb(0xb02a2a));
+    p.circle(if flip { w - 9.5 } else { 9.5 }, 0.8, 1.3, rgb(0xc9ccd2));
+    p.fill(box_at(w, flip, 10.0, 3.0, 8.0, 0.5), 0.0, rgb(0x8a8a8a));
+    poly(p, &turned(&[(16.0, 2.2), (18.0, 3.2), (16.0, 3.4)], w, flip), rgb(0xb02a2a));
+    p.circle(if flip { w - 7.5 } else { 7.5 }, 4.0, 1.6, rgb(0x2a4fb8));
+}
+
+/// A catapult on two wheels, 16×12, with its arm up.
+pub fn catapult(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let wood = rgb(0x5a3a22);
+    p.fill(box_at(w, flip, 1.0, 7.0, 13.0, 1.5), 0.0, wood);
+    poly(p, &turned(&[(4.0, 7.0), (5.2, 7.0), (13.0, 1.0), (11.8, 0.4)], w, flip), wood);
+    p.circle(if flip { w - 12.5 } else { 12.5 }, 1.0, 1.2, rgb(0x777777));
+    for x in [3.0, 12.0] {
+        p.circle(if flip { w - x } else { x }, 10.0, 2.0, rgb(0x3a2a1a));
+        p.circle(if flip { w - x } else { x }, 10.0, 0.7, rgb(0x9a9a9a));
+    }
+}
+
+/// A tyrannosaur, 26×16, looking to the right.
+pub fn trex(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let col = rgb(0x4f7a3a);
+    poly(p, &turned(&[(0.0, 9.0), (7.0, 5.0), (13.0, 4.0), (16.0, 5.0), (18.0, 2.0), (25.0, 1.0), (26.0, 4.0), (22.0, 5.5), (19.0, 6.5), (17.0, 10.0), (12.0, 11.0), (6.0, 11.0)], w, flip), col);
+    for x in [9.0, 13.0] {
+        p.fill(box_at(w, flip, x, 10.0, 2.4, 5.5), 0.0, col.mix(Color::BLACK, 0.15));
+    }
+    p.fill(box_at(w, flip, 18.0, 7.0, 2.0, 1.0), 0.0, col);
+    p.circle(if flip { w - 22.5 } else { 22.5 }, 2.6, 0.7, Color::WHITE);
+    for x in [20.0, 22.0, 24.0] {
+        p.fill(box_at(w, flip, x, 4.6, 0.8, 1.0), 0.0, Color::WHITE.alpha(0.85));
+    }
+}
+
+/// A long-necked dinosaur, 40×20, looking to the right.
+pub fn bronto(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let col = rgb(0x6b8a4a);
+    poly(p, &turned(&[(4.0, 10.0), (10.0, 7.0), (22.0, 7.0), (30.0, 9.0), (31.0, 12.0), (24.0, 14.0), (10.0, 14.0), (4.0, 12.0)], w, flip), col);
+    poly(p, &turned(&[(26.0, 9.0), (32.0, 3.0), (35.0, 1.0), (36.0, 2.5), (34.0, 5.0), (30.0, 11.0)], w, flip), col);
+    poly(p, &turned(&[(4.0, 10.0), (0.0, 13.0), (1.0, 14.0), (6.0, 12.0)], w, flip), col);
+    p.circle(if flip { w - 36.5 } else { 36.5 }, 2.2, 1.6, col);
+    for x in [9.0, 14.0, 21.0, 26.0] {
+        p.fill(box_at(w, flip, x, 13.0, 3.0, 6.5), 0.0, col.mix(Color::BLACK, 0.18));
+    }
+}
+
+/// A flying reptile, 22×9, with wings spread and a crest on its head.
+pub fn ptero(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let col = rgb(0x7a5a6a);
+    poly(p, &turned(&[(11.0, 4.0), (0.0, 0.0), (6.0, 4.0), (11.0, 6.0), (16.0, 4.0), (22.0, 0.0), (16.0, 3.0)], w, flip), col.mix(Color::BLACK, 0.12));
+    poly(p, &turned(&[(8.0, 4.0), (14.0, 4.0), (18.0, 5.5), (14.0, 6.5), (8.0, 6.0)], w, flip), col);
+    poly(p, &turned(&[(18.0, 5.5), (22.0, 5.0), (18.0, 4.0)], w, flip), col);
 }
 
 /// A bullet train, long and low, white with a blue stripe and a pointed nose.
