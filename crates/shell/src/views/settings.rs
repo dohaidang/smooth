@@ -590,7 +590,10 @@ fn look(l: &mut List) {
             if let Some(skin) = theme.art.and_then(crate::skin::named) {
                 // What the theme paints, as far as the card has room: the body, and the scene on it. The scene is wider than the
                 // card, so it is shifted to show a part with something in it.
-                let body = rect(q.x, q.bottom() - 40.0, q.w, 40.0);
+                // A material fills the whole picture, with the cards of its islands on it; what it paints keeps its proportions
+                // to the height of the strip.
+                let tall = if theme.cards { q.h } else { 40.0 };
+                let body = rect(q.x, q.bottom() - tall, q.w, tall);
                 let scene = rect(q.x - 120.0, body.y - crate::skin::SCENE + 1.0, 360.0, crate::skin::SCENE);
                 l.ui.p.clip(q);
                 if skin.stage == Some(crate::skin::Kind::Aquarium) {
@@ -599,6 +602,16 @@ fn look(l: &mut List) {
                 } else {
                     l.ui.p.inner(body, |b| crate::skin::body(b, &skin));
                     l.ui.p.inner(scene, |s| crate::skin::preview(s, &skin, 15.0));
+                }
+                if theme.cards {
+                    let round = 9.0 * id.radius_scale();
+                    for (i, (dx, w)) in [(7.0, 28.0), (41.0, 26.0), (73.0, 28.0)].into_iter().enumerate() {
+                        let card = rect(q.x + dx, body.y + 6.0, w, (tall - 12.0).max(8.0));
+                        l.ui.p.fill_gradient(card, round, &[(0.0, p.tint.0), (1.0, p.tint.1)], false);
+                        l.ui.p.stroke(card, round, 1.0, p.rim.0);
+                        l.ui.p.circle(card.x + 8.0, card.cy(), 3.2, if i == 1 { p.accent } else { p.text.alpha(0.55) });
+                        l.ui.p.fill(rect(card.x + 14.0, card.cy() - 1.6, w - 20.0, 3.2), 1.6, p.text.alpha(0.6));
+                    }
                 }
                 l.ui.p.unclip();
             } else {

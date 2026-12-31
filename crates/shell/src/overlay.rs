@@ -675,12 +675,13 @@ impl Overlay {
         }
         // A skin that cannot be painted leaves the plain band; the bar must not suffer for it.
         let _ = self.dress(st);
-        // Islands that are leaving stay as they are.
+        // Islands that are leaving stay as they are. Those of a theme with cards keep their own glass on what is painted.
+        let cards = st.cfg.look.preset.spec().cards && self.skin_of(st).is_some();
         if self.side != Side::Gone {
             for (i, s) in &self.bar {
                 // A panel, a message that reaches out of the strip and what hangs on the pointer have glass of their own.
                 let flat = matches!(s.what, What::Island(_)) && self.edge.turn((s.rect.w, s.rect.h)).1 <= views::bar::PILL_H && held != Some(*i);
-                s.glass.bare(whole && flat, time)?;
+                s.glass.bare(whole && flat && !cards, time)?;
             }
         }
         Ok(())
