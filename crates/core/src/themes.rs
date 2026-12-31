@@ -39,6 +39,16 @@ pub enum ThemeId {
     Space,
     Empire,
     Dino,
+    LacLong,
+    TrongDong,
+    ThanhGiong,
+    AuLac,
+    HaiBaTrung,
+    BachDang,
+    ThangLong,
+    ChamPa,
+    QuangTrung,
+    TrieuNguyen,
     #[default]
     #[serde(other)]
     Smooth,
@@ -133,6 +143,7 @@ const FESTIVE: &str = "Festive";
 const PIXEL: &str = "Pixel";
 const PLACES: &str = "Places";
 const WORLDS: &str = "Worlds";
+const HISTORY: &str = "History";
 
 /// The first one is what an unknown theme falls back to.
 pub const THEMES: &[ThemeSpec] = &[
@@ -229,6 +240,52 @@ pub const THEMES: &[ThemeSpec] = &[
     ThemeSpec { id: ThemeId::Space, name: "Outer space", description: "Planets, stars, a rocket and shooting stars", group: WORLDS, fill: Fill::Solid, radius: 1.0, art: Some("space"), ..BASE },
     ThemeSpec { id: ThemeId::Empire, name: "Empire", description: "A castle on the hills, knights and a catapult", group: WORLDS, fill: Fill::Solid, radius: 0.7, art: Some("empire"), ..BASE },
     ThemeSpec { id: ThemeId::Dino, name: "Dinosaurs", description: "A volcano, ferns and dinosaurs passing by", group: WORLDS, fill: Fill::Solid, radius: 0.9, art: Some("dino"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::LacLong,
+        name: "Lac Long Quan",
+        description: "The pouch of a hundred eggs and the dragon of the sea",
+        group: HISTORY,
+        fill: Fill::Solid,
+        radius: 1.0,
+        art: Some("laclong"),
+        ..BASE
+    },
+    ThemeSpec {
+        id: ThemeId::TrongDong,
+        name: "Bronze drum",
+        description: "Lac birds and war boats under the sun of the drum",
+        group: HISTORY,
+        fill: Fill::Solid,
+        radius: 0.9,
+        art: Some("trongdong"),
+        ..BASE
+    },
+    ThemeSpec { id: ThemeId::ThanhGiong, name: "Saint Giong", description: "The iron horse that breathes fire", group: HISTORY, fill: Fill::Solid, radius: 0.9, art: Some("thanhgiong"), ..BASE },
+    ThemeSpec { id: ThemeId::AuLac, name: "Au Lac", description: "The citadel of Co Loa and the Golden Turtle", group: HISTORY, fill: Fill::Solid, radius: 0.8, art: Some("aulac"), ..BASE },
+    ThemeSpec { id: ThemeId::HaiBaTrung, name: "Trung Sisters", description: "Riding elephants into battle", group: HISTORY, fill: Fill::Solid, radius: 0.9, art: Some("haibatrung"), ..BASE },
+    ThemeSpec { id: ThemeId::BachDang, name: "Bach Dang", description: "The stakes of the river at low tide", group: HISTORY, fill: Fill::Solid, radius: 0.9, art: Some("bachdang"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::ThangLong,
+        name: "Thang Long",
+        description: "The golden dragon and the One Pillar Pagoda",
+        group: HISTORY,
+        fill: Fill::Solid,
+        radius: 1.0,
+        art: Some("thanglong"),
+        ..BASE
+    },
+    ThemeSpec { id: ThemeId::ChamPa, name: "Champa", description: "The Po Klong Garai tower and a dancer", group: HISTORY, fill: Fill::Solid, radius: 0.8, art: Some("champa"), ..BASE },
+    ThemeSpec { id: ThemeId::QuangTrung, name: "Quang Trung", description: "Fire at the fort of Ngoc Hoi", group: HISTORY, fill: Fill::Solid, radius: 0.8, art: Some("quangtrung"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::TrieuNguyen,
+        name: "Nguyen dynasty",
+        description: "The Thai Hoa palace and its mandarins",
+        group: HISTORY,
+        fill: Fill::Solid,
+        radius: 0.8,
+        art: Some("trieunguyen"),
+        ..BASE
+    },
 ];
 
 impl ThemeId {
@@ -285,6 +342,16 @@ impl ThemeId {
             Self::Space => (true, rgb(0x9FC4FF), 0.95),
             Self::Empire => (true, rgb(0xFFD36B), 0.95),
             Self::Dino => (true, rgb(0xFFB347), 0.95),
+            Self::LacLong => (true, rgb(0xFFE27A), 0.95),
+            Self::TrongDong => (true, rgb(0xFFD36B), 0.95),
+            Self::ThanhGiong => (true, rgb(0xFFB347), 0.95),
+            Self::AuLac => (true, rgb(0xFFD35A), 0.95),
+            Self::HaiBaTrung => (true, rgb(0xFFD36B), 0.95),
+            Self::BachDang => (true, rgb(0xFFC857), 0.95),
+            Self::ThangLong => (true, rgb(0xFFD35A), 0.95),
+            Self::ChamPa => (true, rgb(0xFFD27A), 0.95),
+            Self::QuangTrung => (true, rgb(0xFFC857), 0.95),
+            Self::TrieuNguyen => (true, rgb(0xFFF0B0), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -336,7 +403,17 @@ impl ThemeId {
             | Self::Cyberpunk
             | Self::Space
             | Self::Empire
-            | Self::Dino => {
+            | Self::Dino
+            | Self::LacLong
+            | Self::TrongDong
+            | Self::ThanhGiong
+            | Self::AuLac
+            | Self::HaiBaTrung
+            | Self::BachDang
+            | Self::ThangLong
+            | Self::ChamPa
+            | Self::QuangTrung
+            | Self::TrieuNguyen => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -378,6 +455,16 @@ impl ThemeId {
             Self::Space => 0x0F1530,
             Self::Empire => 0x4C3E30,
             Self::Dino => 0x403A2A,
+            Self::LacLong => 0x266F82,
+            Self::TrongDong => 0x724F20,
+            Self::ThanhGiong => 0x525C28,
+            Self::AuLac => 0x674828,
+            Self::HaiBaTrung => 0x722D48,
+            Self::BachDang => 0x265866,
+            Self::ThangLong => 0x2D6D5E,
+            Self::ChamPa => 0x824C2B,
+            Self::QuangTrung => 0x662A21,
+            Self::TrieuNguyen => 0x82601C,
             _ => 0x202020,
         })
     }
@@ -411,8 +498,51 @@ mod tests {
         // A theme that is not in the list would be shown as Smooth, so each one is named here.
         use ThemeId::*;
         let all = [
-            Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater, OldTown, RiceField, Hanoi,
-            Saigon, HoiAn, HaLong, Paris, London, Tokyo, NewYork, Cyberpunk, Space, Empire, Dino,
+            Smooth,
+            Glass,
+            Clear,
+            Frost,
+            Ink,
+            Halo,
+            Slate,
+            Wood,
+            Tile,
+            Lacquer,
+            Graphite,
+            Filament,
+            Speakers,
+            Riverside,
+            Aquarium,
+            Dew,
+            Savanna,
+            Cafe,
+            Train,
+            Tet,
+            Sweater,
+            OldTown,
+            RiceField,
+            Hanoi,
+            Saigon,
+            HoiAn,
+            HaLong,
+            Paris,
+            London,
+            Tokyo,
+            NewYork,
+            Cyberpunk,
+            Space,
+            Empire,
+            Dino,
+            LacLong,
+            TrongDong,
+            ThanhGiong,
+            AuLac,
+            HaiBaTrung,
+            BachDang,
+            ThangLong,
+            ChamPa,
+            QuangTrung,
+            TrieuNguyen,
         ];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");

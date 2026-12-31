@@ -20,9 +20,29 @@ pub enum Place {
     Space,
     Empire,
     Dino,
+    LacLong,
+    TrongDong,
+    ThanhGiong,
+    AuLac,
+    HaiBaTrung,
+    BachDang,
+    ThangLong,
+    ChamPa,
+    QuangTrung,
+    TrieuNguyen,
 }
 
-pub const ALL: [(&str, Place); 12] = [
+pub const ALL: [(&str, Place); 22] = [
+    ("laclong", Place::LacLong),
+    ("trongdong", Place::TrongDong),
+    ("thanhgiong", Place::ThanhGiong),
+    ("aulac", Place::AuLac),
+    ("haibatrung", Place::HaiBaTrung),
+    ("bachdang", Place::BachDang),
+    ("thanglong", Place::ThangLong),
+    ("champa", Place::ChamPa),
+    ("quangtrung", Place::QuangTrung),
+    ("trieunguyen", Place::TrieuNguyen),
     ("cyberpunk", Place::Cyberpunk),
     ("space", Place::Space),
     ("empire", Place::Empire),
@@ -376,6 +396,163 @@ pub fn scene(p: &Painter, place: Place) {
                 }
             }
         }
+        Place::LacLong => {
+            haze(p, rgb(0xcdeef0), rgb(0x9fd8e0).alpha(0.35));
+            islands(p, a.w, base, 0x2a11, rgb(0x7fb2b6).alpha(0.7), rgb(0x3f7f86));
+            for x0 in dragons(a.w) {
+                sea_dragon(p, x0, base);
+                // The pouch of a hundred eggs.
+                let ex = x0 + 330.0;
+                p.circle(ex, base - 8.0, 7.5, rgb(0xf4b6c2));
+                let mut eggs = Rng(0xe995);
+                for _ in 0..22 {
+                    p.circle(ex + eggs.between(-5.5, 5.5), base - 8.0 + eggs.between(-5.0, 5.0), 1.2, rgb(0xfff4ec));
+                }
+            }
+        }
+        Place::TrongDong => {
+            haze(p, rgb(0xe8c777), rgb(0xd4a24a).alpha(0.3));
+            for x in drums(a.w) {
+                drum_sun(p, x, base);
+                for dx in [-88.0, 88.0] {
+                    stilt_house(p, x + dx, base);
+                }
+            }
+        }
+        Place::ThanhGiong => {
+            haze(p, rgb(0xcfe6b8), rgb(0xa8cf86).alpha(0.3));
+            for x in castles(a.w) {
+                // A hut with a thatched roof, behind the bamboo.
+                p.fill(rect(x - 8.0, base - 7.0, 16.0, 7.0), 0.0, rgb(0xb08a5a));
+                poly(p, &[(x - 11.0, base - 6.0), (x + 11.0, base - 6.0), (x, base - 16.0)], rgb(0x8a6a2a));
+            }
+            let mut x = 6.0;
+            while x < a.w {
+                let h = rng.between(18.0, 36.0);
+                p.fill(rect(x, base - h, 1.5, h), 0.0, rgb(0x4f8f3a));
+                for k in 1..4 {
+                    p.fill(rect(x - 0.3, base - h * k as f32 / 4.0, 2.1, 0.6), 0.0, rgb(0x2f6f2a));
+                }
+                poly(p, &[(x + 0.7, base - h), (x + 7.0, base - h - 1.0), (x + 0.7, base - h + 1.8)], rgb(0x5fae4a));
+                poly(p, &[(x + 0.7, base - h * 0.7), (x - 5.0, base - h * 0.7 - 1.0), (x + 0.7, base - h * 0.7 + 1.6)], rgb(0x5fae4a));
+                x += rng.between(7.0, 14.0);
+            }
+        }
+        Place::AuLac => {
+            haze(p, rgb(0xe9d8b0), rgb(0xd8b878).alpha(0.3));
+            for x in castles(a.w) {
+                // The citadel of Co Loa: rampart inside rampart, with a watchtower on the highest.
+                for (w, h, c) in [(76.0, 8.0, 0x8a6a3a), (54.0, 16.0, 0x7a5a2a), (32.0, 24.0, 0x6a4a1a)] {
+                    poly(p, &[(x - w / 2.0, base), (x + w / 2.0, base), (x + w / 2.0 - 4.0, base - h), (x - w / 2.0 + 4.0, base - h)], rgb(c));
+                }
+                p.fill(rect(x - 4.0, base - 33.0, 8.0, 9.0), 0.0, rgb(0x5a3a22));
+                poly(p, &[(x - 6.0, base - 33.0), (x + 6.0, base - 33.0), (x, base - 39.0)], rgb(0xb5442f));
+            }
+        }
+        Place::HaiBaTrung => {
+            haze(p, rgb(0xf0b0a8), rgb(0xe08a7a).alpha(0.3));
+            let mut pts: Vec<(f32, f32)> =
+                (0..=(a.w / 8.0) as usize).map(|i| (i as f32 * 8.0, base - 10.0 - 8.0 * ((i as f32 * 0.06).sin() * 0.6 + (i as f32 * 0.17).sin() * 0.4 + 1.0) / 2.0)).collect();
+            pts.push((a.w, base));
+            pts.push((0.0, base));
+            poly(p, &pts, rgb(0x8a5a7a).alpha(0.8));
+            let (mut x, mut k) = (70.0, 0);
+            while x < a.w {
+                p.fill(rect(x - 0.3, base - 30.0, 0.7, 30.0), 0.0, rgb(0x4a3a2a));
+                poly(p, &[(x + 0.4, base - 30.0), (x + 11.0, base - 28.0 + (k % 2) as f32), (x + 0.4, base - 24.0)], rgb(0xc0392b));
+                if k % 3 == 2 {
+                    // A bronze drum on its stand.
+                    p.fill(rect(x + 20.0, base - 8.0, 8.0, 8.0), 2.0, rgb(0xb08a3a));
+                    p.fill(rect(x + 20.0, base - 8.0, 8.0, 1.2), 0.0, rgb(0x6a4a1c));
+                }
+                x += 85.0;
+                k += 1;
+            }
+        }
+        Place::BachDang => {
+            haze(p, rgb(0xb8c8d0), rgb(0x8aa0ac).alpha(0.4));
+            islands(p, a.w, base, 0x3b21, rgb(0x8aa0ac).alpha(0.7), rgb(0x586e7a));
+            // The stakes in the riverbed, with their points just out of the water.
+            let mut x = 0.0;
+            while x < a.w {
+                let h = rng.between(5.0, 9.0);
+                poly(p, &[(x, base), (x + 1.8, base), (x + 0.9, base - h)], rgb(0x4a3828));
+                x += rng.between(3.0, 6.0);
+            }
+        }
+        Place::ThangLong => {
+            haze(p, rgb(0xf6d8a0), rgb(0xf0c070).alpha(0.3));
+            for x in castles(a.w) {
+                // The One Pillar Pagoda in its pond of lotus, and a pavilion of storeys beside it.
+                p.fill(rect(x - 2.5, base - 12.0, 5.0, 12.0), 0.0, rgb(0x6b3a2a));
+                p.fill(rect(x - 10.0, base - 19.0, 20.0, 8.0), 0.0, rgb(0x8a4a2a));
+                poly(p, &[(x - 13.0, base - 18.0), (x + 13.0, base - 18.0), (x + 7.0, base - 25.0), (x - 7.0, base - 25.0)], rgb(0xc0392b));
+                for dx in [-24.0, 22.0, 30.0] {
+                    p.circle(x + dx, base - 2.0, 2.5, rgb(0xf08fb0));
+                }
+                tiers(p, x + 110.0, base, rgb(0xb5442f), rgb(0xd9a52a));
+            }
+        }
+        Place::ChamPa => {
+            haze(p, rgb(0xffd0a0), rgb(0xf0a070).alpha(0.3));
+            for x in castles(a.w) {
+                // A tower of red brick that narrows in steps to a point.
+                for (w, y, h) in [(16.0, 0.0, 10.0), (13.0, 10.0, 8.0), (10.0, 18.0, 7.0), (7.0, 25.0, 6.0)] {
+                    p.fill(rect(x - w / 2.0, base - y - h, w, h), 0.0, rgb(0xb5532f));
+                    poly(p, &[(x - w / 2.0 - 1.0, base - y - h + 1.0), (x + w / 2.0 + 1.0, base - y - h + 1.0), (x, base - y - h - 2.5)], rgb(0x8a3a22));
+                }
+                poly(p, &[(x - 3.0, base - 31.0), (x + 3.0, base - 31.0), (x, base - 40.0)], rgb(0x8a3a22));
+                p.fill(rect(x - 1.8, base - 7.0, 3.6, 7.0), 3.0, rgb(0x3a1a10));
+                for dx in [-26.0, 24.0, 34.0] {
+                    palm(p, x + dx, base);
+                }
+            }
+        }
+        Place::QuangTrung => {
+            haze(p, rgb(0xf0a070), rgb(0xe0603a).alpha(0.35));
+            for x in castles(a.w) {
+                // A fort of stakes with a tower at each end, flags and fire.
+                let mut sx = x - 40.0;
+                while sx < x + 40.0 {
+                    poly(p, &[(sx, base), (sx + 2.4, base), (sx + 1.2, base - 15.0)], rgb(0x4a3020));
+                    sx += 2.8;
+                }
+                for dx in [-44.0, 44.0] {
+                    p.fill(rect(x + dx - 4.0, base - 26.0, 8.0, 26.0), 0.0, rgb(0x5a3a22));
+                    poly(p, &[(x + dx - 6.0, base - 26.0), (x + dx + 6.0, base - 26.0), (x + dx, base - 32.0)], rgb(0x3a2418));
+                    p.fill(rect(x + dx - 0.2, base - 40.0, 0.5, 8.0), 0.0, rgb(0x3a3a3a));
+                    poly(p, &[(x + dx + 0.3, base - 40.0), (x + dx + 6.0, base - 38.5), (x + dx + 0.3, base - 36.5)], rgb(0xc0392b));
+                    poly(p, &[(x + dx - 3.0, base - 26.0), (x + dx - 1.0, base - 31.0), (x + dx, base - 28.0), (x + dx + 1.5, base - 33.0), (x + dx + 3.0, base - 26.0)], rgb(0xff8a2a));
+                    p.circle(x + dx + 2.0, base - 37.0, 4.0, rgb(0x5a5a62).alpha(0.4));
+                }
+            }
+        }
+        Place::TrieuNguyen => {
+            haze(p, rgb(0xffe6a0), rgb(0xf0c860).alpha(0.3));
+            for x in castles(a.w) {
+                // The Thai Hoa palace: red columns, two roofs of yellow tile, and mandarins in a row before it.
+                p.fill(rect(x - 32.0, base - 3.0, 64.0, 3.0), 0.0, rgb(0xb8b2a6));
+                for i in 0..9 {
+                    p.fill(rect(x - 28.0 + i as f32 * 7.0, base - 14.0, 1.6, 11.0), 0.0, rgb(0xb02a2a));
+                }
+                p.fill(rect(x - 30.0, base - 15.0, 60.0, 1.4), 0.0, rgb(0x7a1a1a));
+                poly(p, &[(x - 38.0, base - 14.0), (x + 38.0, base - 14.0), (x + 30.0, base - 20.0), (x - 30.0, base - 20.0)], rgb(0xe0b030));
+                poly(p, &[(x - 27.0, base - 20.0), (x + 27.0, base - 20.0), (x + 19.0, base - 27.0), (x - 19.0, base - 27.0)], rgb(0xd9a52a));
+                p.fill(rect(x - 19.0, base - 28.0, 38.0, 1.2), 0.0, rgb(0xb08a1a));
+                for dx in [-19.0, 19.0] {
+                    p.circle(x + dx, base - 29.0, 1.6, rgb(0xe0b030));
+                }
+                for i in 0..11 {
+                    let mx = x - 25.0 + i as f32 * 5.0;
+                    poly(p, &[(mx - 1.4, base), (mx + 1.4, base), (mx + 0.8, base - 5.0), (mx - 0.8, base - 5.0)], rgb(if i % 2 == 0 { 0x6a3a9a } else { 0x2a4fb8 }));
+                    p.circle(mx, base - 6.2, 1.0, rgb(0xf0c8a0));
+                }
+                for dx in [-46.0, 46.0] {
+                    p.fill(rect(x + dx - 0.25, base - 30.0, 0.5, 30.0), 0.0, rgb(0x4a3a2a));
+                    poly(p, &[(x + dx + 0.3, base - 30.0), (x + dx + 8.0, base - 28.0), (x + dx + 0.3, base - 25.0)], rgb(0xc0392b));
+                }
+            }
+        }
         Place::NewYork => {
             haze(p, rgb(0x7a8cb0), rgb(0xf0a06a).alpha(0.3));
             skyline(p, 0x9e77, 8.0, 26.0, rgb(0x262a38));
@@ -489,6 +666,16 @@ pub fn vehicles(place: Place) -> Vec<Vehicle> {
         Place::London => vec![on_ground((30.0, 17.0), 28.0, 900.0, bus)],
         Place::Tokyo => vec![on_ground((110.0, 9.0), 90.0, 1800.0, bullet)],
         Place::NewYork => vec![on_ground((20.0, 8.0), 32.0, 520.0, |p, f| car(p, f, rgb(0xf2c230)))],
+        Place::LacLong => vec![on_ground((22.0, 7.0), 8.0, 600.0, sampan)],
+        Place::TrongDong => vec![on_ground((40.0, 12.0), 14.0, 700.0, war_boat), flying((22.0, 14.0), 30.0, 900.0, 20.0, lac_bird)],
+        Place::ThanhGiong => vec![on_ground((36.0, 22.0), 46.0, 800.0, fire_horse)],
+        Place::AuLac => vec![on_ground((20.0, 9.0), 6.0, 900.0, turtle), flying((18.0, 2.0), 120.0, 800.0, 14.0, streak)],
+        Place::HaiBaTrung => vec![on_ground((34.0, 24.0), 16.0, 700.0, |p, f| elephant(p, f, rgb(0xc0392b)))],
+        Place::BachDang => vec![on_ground((30.0, 22.0), 8.0, 900.0, burning_ship), on_ground((18.0, 6.0), 20.0, 500.0, light_boat)],
+        Place::ThangLong => vec![flying((64.0, 16.0), 18.0, 1400.0, 18.0, golden_dragon)],
+        Place::ChamPa => vec![on_ground((8.0, 16.0), 10.0, 400.0, dancer)],
+        Place::QuangTrung => vec![on_ground((34.0, 24.0), 18.0, 800.0, |p, f| elephant(p, f, rgb(0xb02a2a))), on_ground((30.0, 14.0), 20.0, 600.0, |p, f| procession(p, f, rgb(0x2a4fb8), true))],
+        Place::TrieuNguyen => vec![on_ground((30.0, 14.0), 8.0, 500.0, |p, f| procession(p, f, rgb(0x6a3a9a), false)), on_ground((34.0, 24.0), 6.0, 1200.0, |p, f| elephant(p, f, rgb(0xd9a52a)))],
         Place::Cyberpunk => vec![flying((24.0, 7.0), 40.0, 700.0, 8.0, |p, f| hovercar(p, f, rgb(0x4fd6ff))), flying((24.0, 7.0), 70.0, 1100.0, 20.0, |p, f| hovercar(p, f, rgb(0xff4fa0)))],
         Place::Space => vec![flying((26.0, 8.0), 36.0, 1200.0, 12.0, rocket), flying((18.0, 2.0), 160.0, 800.0, 26.0, streak)],
         Place::Empire => vec![on_ground((18.0, 14.0), 26.0, 650.0, knight), on_ground((16.0, 12.0), 10.0, 1200.0, catapult)],
@@ -522,7 +709,11 @@ pub fn lights(place: Place, width: f32) -> Vec<(f32, f32, Color)> {
         }
         Place::Empire => castles(width).into_iter().flat_map(|x| [(x - 6.0, SCENE - 11.0, rgb(0xffb347)), (x + 6.0, SCENE - 11.0, rgb(0xffb347)), (x - 17.0, SCENE - 20.0, rgb(0xffd98a))]).collect(),
         Place::Dino => volcanoes(width).into_iter().flat_map(|x| [(x - 1.0, SCENE - 29.0, rgb(0xff6a2a)), (x + 2.0, SCENE - 30.0, rgb(0xffb347))]).collect(),
-        Place::Hanoi | Place::HaLong | Place::London => vec![],
+        Place::LacLong => dragons(width).into_iter().flat_map(|x| [(-3.0, -3.0), (2.0, -1.0), (0.0, 2.0), (3.0, -4.0)].map(|(dx, dy)| (x + 330.0 + dx, SCENE - 8.0 + dy, rgb(0xffe9a8)))).collect(),
+        Place::AuLac => castles(width).into_iter().map(|x| (x, SCENE - 34.0, rgb(0xffb347))).collect(),
+        Place::QuangTrung => castles(width).into_iter().flat_map(|x| [-44.0, 44.0].map(|dx| (x + dx, SCENE - 30.0, rgb(0xffb347)))).collect(),
+        Place::TrieuNguyen => castles(width).into_iter().flat_map(|x| [-30.0, 30.0].map(|dx| (x + dx, SCENE - 13.0, rgb(0xff5a4a)))).collect(),
+        Place::Hanoi | Place::HaLong | Place::London | Place::TrongDong | Place::ThanhGiong | Place::HaiBaTrung | Place::BachDang | Place::ThangLong | Place::ChamPa => vec![],
     }
 }
 
@@ -599,6 +790,219 @@ pub fn bus(p: &Painter, flip: bool) {
     }
     p.fill(r(0.0, 14.0, 30.0, 0.8), 0.0, rgb(0x1c1c1c));
     wheels(p, &[fx(6.0), fx(24.0)], 15.0, 2.0);
+}
+
+// ----- history ------------------------------------------------------------------------------------------------
+
+/// Islands of limestone along the horizon, in two layers.
+fn islands(p: &Painter, width: f32, base: f32, seed: u32, far: Color, near: Color) {
+    for (s, col, lo, hi) in [(seed, far, 8.0, 20.0), (seed + 0x100, near, 6.0, 15.0)] {
+        let mut rng = Rng(s);
+        let mut x = rng.between(0.0, 60.0);
+        while x < width {
+            let (w, h) = (rng.between(30.0, 70.0), rng.between(lo, hi));
+            let mut pts: Vec<(f32, f32)> = (0..=12).map(|i| (x + w * i as f32 / 12.0, base - h * (std::f32::consts::PI * i as f32 / 12.0).sin().powf(0.7))).collect();
+            pts.push((x + w, base));
+            pts.push((x, base));
+            poly(p, &pts, col);
+            x += w * rng.between(0.5, 1.3);
+        }
+    }
+}
+
+/// Where the sea dragons begin, in units from the left; the pouch of eggs lies 330 units further on.
+pub fn dragons(width: f32) -> Vec<f32> {
+    (0..).map(|i| 60.0 + i as f32 * 700.0).take_while(|x| *x < width - 380.0).collect()
+}
+
+/// Where the bronze drums stand, in units from the left.
+pub fn drums(width: f32) -> Vec<f32> {
+    (0..).map(|i| 150.0 + i as f32 * 520.0).take_while(|x| *x < width - 60.0).collect()
+}
+
+/// The dragon of the sea: a chain of scales that rises and dips, a head with horns, and spikes along its back.
+fn sea_dragon(p: &Painter, x0: f32, base: f32) {
+    let y = |x: f32| base - 11.0 - 7.0 * ((x - x0) * 0.05).sin();
+    let mut x = x0;
+    while x < x0 + 220.0 {
+        let r = 3.0 + 1.4 * ((x - x0) * 0.05).sin().abs();
+        p.circle(x, y(x), r, rgb(0x2f9a8a));
+        p.circle(x, y(x) + 1.2, r * 0.55, rgb(0xcdeccb));
+        if ((x - x0) / 4.5) as i32 % 2 == 0 {
+            poly(p, &[(x - 1.0, y(x) - r), (x + 1.0, y(x) - r), (x, y(x) - r - 2.4)], rgb(0x1f6f66));
+        }
+        x += 4.5;
+    }
+    let hx = x0 + 224.0;
+    p.circle(hx, y(hx), 5.0, rgb(0x2f9a8a));
+    poly(p, &[(hx + 1.0, y(hx) - 4.0), (hx + 6.0, y(hx) - 10.0), (hx + 3.0, y(hx) - 3.0)], rgb(0xf2c230));
+    poly(p, &[(hx - 1.0, y(hx) - 4.0), (hx - 5.0, y(hx) - 9.0), (hx - 2.0, y(hx) - 3.0)], rgb(0xf2c230));
+    p.circle(hx + 1.5, y(hx) - 1.0, 0.9, Color::WHITE);
+}
+
+/// Half of a bronze drum: rings around a star, and rays.
+fn drum_sun(p: &Painter, x: f32, base: f32) {
+    let (light, dark) = (rgb(0xb08a3a), rgb(0x6a4a1c));
+    for (r, c) in [(37.0, dark), (34.0, light), (30.0, dark), (26.0, light), (20.0, dark), (15.0, light), (9.0, dark)] {
+        p.circle(x, base, r, c);
+    }
+    for i in 0..14 {
+        let t = (i as f32 + 0.5) / 14.0 * std::f32::consts::PI;
+        let (sn, cs) = t.sin_cos();
+        poly(p, &[(x - cs * 9.0 - 1.0, base - sn * 9.0), (x - cs * 14.0, base - sn * 14.0), (x - cs * 9.0 + 1.0, base - sn * 9.0)], light);
+    }
+}
+
+/// A house on stilts with a roof curved like a boat.
+fn stilt_house(p: &Painter, x: f32, base: f32) {
+    for dx in [-9.0, -3.0, 3.0, 9.0] {
+        p.fill(rect(x + dx - 0.7, base - 9.0, 1.4, 9.0), 0.0, rgb(0x4a3216));
+    }
+    p.fill(rect(x - 12.0, base - 14.0, 24.0, 5.0), 0.0, rgb(0x6a4a22));
+    poly(p, &[(x - 20.0, base - 21.0), (x - 14.0, base - 15.0), (x + 14.0, base - 15.0), (x + 20.0, base - 21.0), (x + 12.0, base - 18.0), (x - 12.0, base - 18.0)], rgb(0x8a5a22));
+}
+
+/// A palm with its fronds.
+fn palm(p: &Painter, x: f32, base: f32) {
+    p.fill(rect(x - 0.7, base - 12.0, 1.4, 12.0), 0.0, rgb(0x5a3a22));
+    for lean in [-7.0, -3.5, 0.0, 3.5, 7.0] {
+        poly(p, &[(x, base - 12.0), (x + lean, base - 13.0 + lean.abs() * 0.5), (x + lean * 1.3, base - 10.0 + lean.abs() * 0.4), (x, base - 11.0)], rgb(0x2f7d4f));
+    }
+}
+
+/// A war elephant with a howdah, a rider and a banner, 34×24, looking to the right.
+pub fn elephant(p: &Painter, flip: bool, banner: Color) {
+    let w = p.area().w;
+    let grey = rgb(0x8a8a90);
+    poly(p, &turned(&[(6.0, 8.0), (26.0, 7.0), (30.0, 12.0), (28.0, 18.0), (6.0, 18.0), (3.0, 12.0)], w, flip), grey);
+    poly(p, &turned(&[(26.0, 7.0), (32.0, 8.0), (33.0, 14.0), (29.0, 14.0)], w, flip), grey);
+    poly(p, &turned(&[(31.0, 12.0), (34.0, 17.0), (33.0, 22.0), (31.0, 22.0), (31.0, 17.0), (29.0, 14.0)], w, flip), grey.mix(Color::BLACK, 0.1));
+    for x in [8.0, 13.0, 20.0, 25.0] {
+        p.fill(box_at(w, flip, x, 17.0, 3.4, 7.0), 0.0, grey.mix(Color::BLACK, 0.2));
+    }
+    p.fill(box_at(w, flip, 12.0, 5.0, 10.0, 3.0), 0.8, banner);
+    p.circle(if flip { w - 17.0 } else { 17.0 }, 3.2, 1.5, rgb(0xf0c8a0));
+    p.fill(box_at(w, flip, 21.0, 0.0, 0.5, 5.0), 0.0, rgb(0x4a3a2a));
+    poly(p, &turned(&[(21.5, 0.0), (26.0, 1.2), (21.5, 2.5)], w, flip), banner);
+    p.circle(if flip { w - 28.0 } else { 28.0 }, 10.0, 0.6, Color::WHITE);
+}
+
+/// The iron horse of Giong, 36×22, at a gallop with a rider, and fire from its mouth.
+pub fn fire_horse(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let iron = rgb(0x4a4a52);
+    poly(p, &turned(&[(8.0, 9.0), (22.0, 8.0), (26.0, 12.0), (22.0, 15.0), (8.0, 15.0), (5.0, 12.0)], w, flip), iron);
+    poly(p, &turned(&[(22.0, 8.0), (27.0, 2.0), (30.0, 3.0), (26.0, 9.0)], w, flip), iron);
+    poly(p, &turned(&[(27.0, 2.0), (31.0, 1.0), (32.0, 4.0), (28.0, 4.5)], w, flip), iron);
+    for leg in [
+        [(21.0, 14.0), (27.0, 18.0), (25.0, 19.0), (19.0, 15.0)],
+        [(19.0, 14.0), (23.0, 19.0), (22.0, 20.0), (17.0, 15.0)],
+        [(9.0, 14.0), (4.0, 19.0), (6.0, 20.0), (11.0, 15.0)],
+        [(11.0, 14.0), (8.0, 20.0), (10.0, 20.0), (13.0, 15.0)],
+    ] {
+        poly(p, &turned(&leg, w, flip), iron.mix(Color::BLACK, 0.2));
+    }
+    poly(p, &turned(&[(5.0, 10.0), (0.0, 12.0), (1.0, 14.0), (5.0, 12.0)], w, flip), iron);
+    p.fill(box_at(w, flip, 13.0, 4.0, 3.0, 5.0), 0.8, rgb(0xb02a2a));
+    p.circle(if flip { w - 14.5 } else { 14.5 }, 3.0, 1.3, rgb(0xc9ccd2));
+    poly(p, &turned(&[(31.0, 2.0), (36.0, 0.5), (34.0, 3.0), (36.0, 4.5), (31.0, 4.0)], w, flip), rgb(0xff8a2a));
+    poly(p, &turned(&[(31.5, 2.6), (34.0, 2.0), (33.0, 3.4), (31.5, 3.8)], w, flip), rgb(0xffd25a));
+}
+
+/// A golden dragon of the Ly, 64×16, in coils, with its head to the right.
+pub fn golden_dragon(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let gold = rgb(0xe0a82a);
+    let fx = |x: f32| if flip { w - x } else { x };
+    for i in 0..14 {
+        let (x, y) = (4.0 + i as f32 * 4.0, 8.0 + 4.0 * (i as f32 * 0.7).sin());
+        p.circle(fx(x), y, 2.8 + i as f32 * 0.1, gold);
+        p.circle(fx(x), y + 1.0, 1.2, rgb(0xfff0b0));
+    }
+    let hy = 8.0 + 4.0 * (14.0_f32 * 0.7).sin();
+    p.circle(fx(59.0), hy, 4.0, gold);
+    poly(p, &turned(&[(57.0, hy - 3.0), (54.0, hy - 8.0), (59.0, hy - 3.5)], w, flip), rgb(0xc0792a));
+    poly(p, &turned(&[(61.0, hy - 3.0), (63.0, hy - 7.0), (63.0, hy - 2.0)], w, flip), rgb(0xc0792a));
+    p.circle(fx(60.5), hy - 1.0, 0.8, Color::BLACK);
+}
+
+/// The Golden Turtle, 20×9, with a shell like a dome.
+pub fn turtle(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    let gold = rgb(0xe0b030);
+    poly(p, &turned(&[(2.0, 8.0), (4.0, 3.0), (10.0, 1.0), (16.0, 3.0), (18.0, 8.0)], w, flip), gold);
+    p.circle(if flip { w - 19.0 } else { 19.0 }, 6.0, 1.8, gold);
+    for x in [5.0, 14.0] {
+        p.fill(box_at(w, flip, x, 7.0, 2.0, 2.0), 0.0, gold.mix(Color::BLACK, 0.2));
+    }
+}
+
+/// A war boat of the Dong Son drums, 40×12, with paddlers along it.
+pub fn war_boat(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(0.0, 5.0), (40.0, 5.0), (36.0, 11.0), (4.0, 11.0)], w, flip), rgb(0x5a3a22));
+    for i in 0..6 {
+        let x = 5.0 + i as f32 * 5.5;
+        p.circle(if flip { w - x } else { x }, 2.6, 1.1, rgb(0xf0c8a0));
+        p.fill(box_at(w, flip, x - 1.0, 3.6, 2.0, 3.0), 0.0, rgb(0xb02a2a));
+        poly(p, &turned(&[(x, 6.0), (x + 1.0, 6.0), (x + 4.0, 11.0), (x + 3.0, 11.0)], w, flip), rgb(0x8a6a3a));
+    }
+}
+
+/// A bird of the Lac, 22×14: a crane in flight, with long red legs.
+pub fn lac_bird(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(8.0, 5.0), (16.0, 5.0), (18.0, 7.0), (10.0, 8.0)], w, flip), Color::WHITE);
+    poly(p, &turned(&[(16.0, 5.5), (20.0, 2.0), (21.0, 3.0), (17.5, 6.5)], w, flip), Color::WHITE);
+    poly(p, &turned(&[(20.0, 2.0), (22.0, 2.5), (20.5, 3.2)], w, flip), rgb(0xf2c230));
+    poly(p, &turned(&[(11.0, 5.0), (4.0, 0.5), (8.0, 5.0)], w, flip), rgb(0xe8eef4));
+    for x in [9.0, 11.0] {
+        p.fill(box_at(w, flip, x, 8.0, 0.5, 6.0), 0.0, rgb(0xc0392b));
+    }
+    p.circle(if flip { w - 20.0 } else { 20.0 }, 2.7, 0.4, Color::BLACK);
+}
+
+/// A ship of the invaders on fire, 30×22.
+pub fn burning_ship(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(1.0, 17.0), (29.0, 17.0), (26.0, 21.5), (4.0, 21.5)], w, flip), rgb(0x3b2a22));
+    p.fill(box_at(w, flip, 14.0, 3.0, 0.7, 14.0), 0.0, rgb(0x3b2a22));
+    poly(p, &turned(&[(14.7, 4.0), (25.0, 8.0), (23.0, 16.0), (14.7, 16.0)], w, flip), rgb(0x6a4a3a));
+    poly(p, &turned(&[(15.0, 16.0), (17.0, 9.0), (19.0, 13.0), (21.0, 6.0), (23.0, 12.0), (25.0, 8.0), (26.0, 16.0)], w, flip), rgb(0xff6a2a));
+    poly(p, &turned(&[(17.0, 16.0), (19.0, 11.0), (21.0, 15.0)], w, flip), rgb(0xffd25a));
+    p.circle(if flip { w - 20.0 } else { 20.0 }, 3.0, 3.0, rgb(0x5a5a62).alpha(0.4));
+}
+
+/// A light boat with a warrior, 18×6.
+pub fn light_boat(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(0.0, 3.0), (18.0, 3.0), (15.0, 6.0), (3.0, 6.0)], w, flip), rgb(0x4a3a2a));
+    p.circle(if flip { w - 9.0 } else { 9.0 }, 1.2, 1.0, rgb(0xf0c8a0));
+    p.fill(box_at(w, flip, 8.0, 2.0, 2.0, 1.5), 0.0, rgb(0xb02a2a));
+}
+
+/// A dancer of Champa, 8×16, with a high headdress and a skirt.
+pub fn dancer(p: &Painter, flip: bool) {
+    let w = p.area().w;
+    poly(p, &turned(&[(4.0, 0.0), (6.5, 3.0), (1.5, 3.0)], w, flip), rgb(0xe0b030));
+    p.circle(if flip { w - 4.0 } else { 4.0 }, 4.4, 1.4, rgb(0xf0c8a0));
+    poly(p, &turned(&[(2.5, 6.0), (5.5, 6.0), (8.0, 14.0), (0.0, 14.0)], w, flip), rgb(0xd9a52a));
+    p.fill(rect(0.0, 6.2, w, 0.7), 0.0, rgb(0xf0c8a0));
+    p.fill(box_at(w, flip, 2.8, 14.0, 2.4, 2.0), 0.0, rgb(0xf0c8a0));
+}
+
+/// A line of five people in robes, 30×14, with spears if `spears`.
+pub fn procession(p: &Painter, flip: bool, robe: Color, spears: bool) {
+    let w = p.area().w;
+    for i in 0..5 {
+        let x = 3.0 + i as f32 * 5.6;
+        let fx = if flip { w - x } else { x };
+        p.circle(fx, 3.0, 1.4, rgb(0xf0c8a0));
+        poly(p, &turned(&[(x - 2.0, 13.0), (x + 2.0, 13.0), (x + 1.4, 5.0), (x - 1.4, 5.0)], w, flip), robe);
+        if spears {
+            p.fill(box_at(w, flip, x + 2.0, 0.0, 0.5, 14.0), 0.0, rgb(0x8a8a8a));
+        }
+    }
 }
 
 /// Points of a picture looking right, turned to look left when `flip`.

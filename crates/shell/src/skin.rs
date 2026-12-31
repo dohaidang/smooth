@@ -136,6 +136,16 @@ fn place_skin(place: Place) -> Skin {
         Place::Space => ((rgb(0x131a3d), rgb(0x080b1c)), Pattern::Dew, rgb(0xbcd0ff)),
         Place::Empire => ((rgb(0x5a4a3a), rgb(0x3f3328)), Pattern::Slate, rgb(0xffffff)),
         Place::Dino => ((rgb(0x4f4a3a), rgb(0x353022)), Pattern::Slate, rgb(0xffffff)),
+        Place::LacLong => ((rgb(0x2f8fa0), rgb(0x1a5a6e)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
+        Place::TrongDong => ((rgb(0x8a6a2a), rgb(0x5a4218)), Pattern::Coins, rgb(0xffd36b)),
+        Place::ThanhGiong => ((rgb(0x62702f), rgb(0x434d1f)), Pattern::Dew, rgb(0xd8f5b0)),
+        Place::AuLac => ((rgb(0x7a5a30), rgb(0x543c20)), Pattern::Slate, rgb(0xffffff)),
+        Place::HaiBaTrung => ((rgb(0x8a3556), rgb(0x5a2038)), Pattern::Lacquer, rgb(0xe8c15a)),
+        Place::BachDang => ((rgb(0x2f6a7a), rgb(0x1b4452)), Pattern::Water, rgb(0xcdeff0).alpha(0.2)),
+        Place::ThangLong => ((rgb(0x358070), rgb(0x225a4c)), Pattern::Lacquer, rgb(0xe8c15a)),
+        Place::ChamPa => ((rgb(0x9a5430), rgb(0x6a3820)), Pattern::Slate, rgb(0xffffff)),
+        Place::QuangTrung => ((rgb(0x7a3228), rgb(0x52201a)), Pattern::Slate, rgb(0xffffff)),
+        Place::TrieuNguyen => ((rgb(0x9a7424), rgb(0x6a4e14)), Pattern::Coins, rgb(0xffe9a0)),
     };
     Skin { body, tone, pattern, land: None, stage: Some(Kind::Place(place)) }
 }
