@@ -12,6 +12,7 @@ mod jobs;
 mod layout;
 mod overlay;
 mod pick;
+mod places;
 mod render;
 mod search;
 mod skin;

@@ -1,6 +1,7 @@
 //! What is painted on the strip of the bar and above it: the body (a material or a colour with a pattern) and a still scene
 //! that stands on it. Everything here is drawn once with the painter into a layer; what moves is the business of `stage`.
 //! The colours of a body are close to `ThemeId::body` in `core`, which is what the palette is checked against.
+use crate::places::{self, Place};
 use smooth_compose::Painter;
 use smooth_core::color::{rgb, Color};
 use smooth_core::{rect, Rect};
@@ -41,6 +42,8 @@ pub enum Kind {
     Sweater,
     OldTown,
     RiceField,
+    /// One of the places: a landmark, a skyline, what passes, and perhaps rain.
+    Place(Place),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -114,8 +117,23 @@ pub fn named(name: &str) -> Option<Skin> {
         "oldtown" => Skin { body: (rgb(0x6b3b33), rgb(0x4a2824)), tone: rgb(0xffffff), pattern: Pattern::Brick, stage: Some(Kind::OldTown), ..NONE },
         "ricefield" => Skin { body: (rgb(0x3b7a45), rgb(0x2a5a35)), tone: rgb(0xe6f5c0), pattern: Pattern::Grass, stage: Some(Kind::RiceField), ..NONE },
         "sweater" => Skin { body: (rgb(0x8e1f2b), rgb(0x65141e)), tone: rgb(0xfff1d6), pattern: Pattern::Knit, stage: Some(Kind::Sweater), ..NONE },
-        _ => return None,
+        other => return places::by_name(other).map(place_skin),
     })
+}
+
+/// The body under a place: a material that goes with it, in colours that the scene stands out against.
+fn place_skin(place: Place) -> Skin {
+    let (body, pattern, tone) = match place {
+        Place::Hanoi => ((rgb(0x356a68), rgb(0x244a48)), Pattern::Water, rgb(0xcdeff0).alpha(0.18)),
+        Place::Saigon => ((rgb(0x363c4d), rgb(0x262a37)), Pattern::Slate, rgb(0xffffff)),
+        Place::HoiAn => ((rgb(0x7a5630), rgb(0x553a1e)), Pattern::Wood, rgb(0x2a170a)),
+        Place::HaLong => ((rgb(0x238aa6), rgb(0x145a74)), Pattern::Water, rgb(0xdff8ff).alpha(0.18)),
+        Place::Paris => ((rgb(0x424759), rgb(0x2f3342)), Pattern::Slate, rgb(0xffffff)),
+        Place::London => ((rgb(0x44444c), rgb(0x303036)), Pattern::Slate, rgb(0xffffff)),
+        Place::Tokyo => ((rgb(0x262a45), rgb(0x181b30)), Pattern::Rails, rgb(0xdfe8f2)),
+        Place::NewYork => ((rgb(0x353840), rgb(0x25272d)), Pattern::Slate, rgb(0xffffff)),
+    };
+    Skin { body, tone, pattern, land: None, stage: Some(Kind::Place(place)) }
 }
 
 impl Skin {
@@ -926,6 +944,12 @@ pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
             }
         }
         Some(Kind::Cafe) => cafe(p),
+        Some(Kind::Place(place)) => {
+            places::scene(p, place);
+            let v = places::vehicle(place);
+            let a = p.area();
+            p.inner(rect(a.w * 0.3, a.h - v.size.1, v.size.0, v.size.1), |q| (v.draw)(q, false));
+        }
         Some(Kind::Tet) => tet(p),
         Some(Kind::Sweater) => sweater(p),
         Some(Kind::OldTown) => {

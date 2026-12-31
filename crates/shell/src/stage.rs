@@ -10,6 +10,7 @@
 //!   stands where it was, at a place that was chosen for the picture.
 //!
 //! A stage lies in the layer of the band that is not clipped and is no part of the input window, so it never takes a click.
+use crate::places;
 use crate::skin::{self, Kind, Skin, SCENE};
 use smooth_compose::glass::span;
 use smooth_compose::{Gfx, Layer};
@@ -328,6 +329,33 @@ impl Stage {
                 let (cw, ch) = skin::art_size(skin::PIXEL_CLOUD, scale);
                 let sp = Spec { size: (cw, ch), along: (left - cw * scale, right), across: (top + 3.0 * scale).round(), speed: 6.0 * scale, rest: 0.45, shy: false, vertical: false };
                 s.add_with(sp, step, &mut rng, |p| skin::pixel_cloud(p))?;
+            }
+            Kind::Place(place) => {
+                s.still(top, |p| places::scene(p, place))?;
+                // Whatever passes goes both ways, in turns.
+                let v = places::vehicle(place);
+                let (w, h) = v.size;
+                for i in 0..((units(area.w) / v.spacing) as usize + 1).min(8) {
+                    let flip = i % 2 == 1;
+                    let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
+                    let draw = v.draw;
+                    let sp = Spec { size: (w, h), along, across: area.y - (h - 1.0) * scale, speed: v.speed * scale, rest: (i as f32 * 0.37 + 0.12) % 1.0, shy: false, vertical: false };
+                    s.add(sp, &mut rng, move |p| draw(p, flip))?;
+                }
+                if places::rainy(place) {
+                    for _ in 0..((units(area.w) / 16.0) as usize).min(90) {
+                        let x = left + rng.between(0.0, 1.0) * area.w;
+                        let sp = Spec { size: (1.0, 8.0), along: (top - 8.0 * scale, area.y - 2.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
+                        let extra = Extra { period: Some(rng.between(0.55, 0.95)), ..Default::default() };
+                        s.add_with(sp, extra, &mut rng, |p| places::rain(p))?;
+                    }
+                }
+                for (x, y, col) in places::lights(place, units(area.w)).into_iter().take(70) {
+                    let (px, py) = (area.x + (x - 2.0) * scale, top + (y - 2.0) * scale);
+                    let sp = Spec { size: (4.0, 4.0), along: (px, px), across: py, speed: 1.0, rest: 0.0, shy: false, vertical: false };
+                    let extra = Extra { period: Some(rng.between(1.4, 4.0)), fade: Some(1.0), ..Default::default() };
+                    s.add_with(sp, extra, &mut rng, move |p| skin::glow(p, col))?;
+                }
             }
             Kind::Train => {
                 s.still(top, |p| skin::rail_scene(p))?;

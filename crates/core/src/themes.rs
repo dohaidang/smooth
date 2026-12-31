@@ -27,6 +27,14 @@ pub enum ThemeId {
     Sweater,
     OldTown,
     RiceField,
+    Hanoi,
+    Saigon,
+    HoiAn,
+    HaLong,
+    Paris,
+    London,
+    Tokyo,
+    NewYork,
     #[default]
     #[serde(other)]
     Smooth,
@@ -119,6 +127,7 @@ const MATERIALS: &str = "Materials";
 const SCENES: &str = "Scenes";
 const FESTIVE: &str = "Festive";
 const PIXEL: &str = "Pixel";
+const PLACES: &str = "Places";
 
 /// The first one is what an unknown theme falls back to.
 pub const THEMES: &[ThemeSpec] = &[
@@ -203,6 +212,14 @@ pub const THEMES: &[ThemeSpec] = &[
         art: Some("ricefield"),
         ..BASE
     },
+    ThemeSpec { id: ThemeId::Hanoi, name: "Hanoi", description: "The Turtle Tower in the rain, willows and a red bridge", group: PLACES, fill: Fill::Solid, radius: 1.0, art: Some("hanoi"), ..BASE },
+    ThemeSpec { id: ThemeId::Saigon, name: "Saigon", description: "Towers, a bridge and motorbikes at night", group: PLACES, fill: Fill::Solid, radius: 0.9, art: Some("saigon"), ..BASE },
+    ThemeSpec { id: ThemeId::HoiAn, name: "Hoi An", description: "Yellow houses, lanterns and the Japanese bridge", group: PLACES, fill: Fill::Solid, radius: 1.0, art: Some("hoian"), ..BASE },
+    ThemeSpec { id: ThemeId::HaLong, name: "Ha Long Bay", description: "Limestone islands and a junk with red sails", group: PLACES, fill: Fill::Solid, radius: 1.0, art: Some("halong"), ..BASE },
+    ThemeSpec { id: ThemeId::Paris, name: "Paris", description: "The Eiffel Tower sparkling over grey roofs", group: PLACES, fill: Fill::Solid, radius: 0.9, art: Some("paris"), ..BASE },
+    ThemeSpec { id: ThemeId::London, name: "London", description: "Big Ben, Tower Bridge, a red bus and rain", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("london"), ..BASE },
+    ThemeSpec { id: ThemeId::Tokyo, name: "Tokyo", description: "Tokyo Tower, neon signs and a fast train", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("tokyo"), ..BASE },
+    ThemeSpec { id: ThemeId::NewYork, name: "New York", description: "Skyscrapers, a bridge and yellow taxis", group: PLACES, fill: Fill::Solid, radius: 0.8, art: Some("newyork"), ..BASE },
 ];
 
 impl ThemeId {
@@ -247,6 +264,14 @@ impl ThemeId {
             Self::Sweater => (true, rgb(0xFFE9A8), 0.95),
             Self::OldTown => (true, rgb(0xFFC857), 0.95),
             Self::RiceField => (true, rgb(0xFFE27A), 0.95),
+            Self::Hanoi => (true, rgb(0xF2C94C), 0.95),
+            Self::Saigon => (true, rgb(0xFFB347), 0.95),
+            Self::HoiAn => (true, rgb(0xFFD35A), 0.95),
+            Self::HaLong => (true, rgb(0xFFE27A), 0.95),
+            Self::Paris => (true, rgb(0xFFC7B8), 0.95),
+            Self::London => (true, rgb(0xFF8A80), 0.95),
+            Self::Tokyo => (true, rgb(0xFF7AB8), 0.95),
+            Self::NewYork => (true, rgb(0xFFD36B), 0.95),
         };
         let mut p = Palette::new(dark, accent, tint);
         match self {
@@ -286,7 +311,15 @@ impl ThemeId {
             | Self::Tet
             | Self::Sweater
             | Self::OldTown
-            | Self::RiceField => {
+            | Self::RiceField
+            | Self::Hanoi
+            | Self::Saigon
+            | Self::HoiAn
+            | Self::HaLong
+            | Self::Paris
+            | Self::London
+            | Self::Tokyo
+            | Self::NewYork => {
                 p.solid = self.body();
                 p.tint = (p.solid, p.solid);
                 p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
@@ -316,6 +349,14 @@ impl ThemeId {
             Self::Sweater => 0x7A1A24,
             Self::OldTown => 0x55322C,
             Self::RiceField => 0x336E3E,
+            Self::Hanoi => 0x2C5A58,
+            Self::Saigon => 0x2E3340,
+            Self::HoiAn => 0x69461F,
+            Self::HaLong => 0x1B7290,
+            Self::Paris => 0x393D4D,
+            Self::London => 0x3B3B41,
+            Self::Tokyo => 0x1F2339,
+            Self::NewYork => 0x2D2F36,
             _ => 0x202020,
         })
     }
@@ -348,7 +389,10 @@ mod tests {
     fn every_theme_is_listed_once_and_described() {
         // A theme that is not in the list would be shown as Smooth, so each one is named here.
         use ThemeId::*;
-        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater, OldTown, RiceField];
+        let all = [
+            Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium, Dew, Savanna, Cafe, Train, Tet, Sweater, OldTown, RiceField, Hanoi,
+            Saigon, HoiAn, HaLong, Paris, London, Tokyo, NewYork,
+        ];
         assert_eq!(THEMES.len(), all.len());
         assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");
         for id in all {
