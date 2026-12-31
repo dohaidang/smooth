@@ -1054,3 +1054,6 @@ The golden dragon and the One Pillar Pagoda = Rồng vàng, chùa Một Cột
 The Po Klong Garai tower and a dancer = Tháp Po Klong Garai và vũ nữ
 Fire at the fort of Ngoc Hoi = Lửa đồn Ngọc Hồi
 The Thai Hoa palace and its mandarins = Điện Thái Hòa, bá quan
+Pet = Thú nuôi
+Cat = Mèo
+A small cat that lives on the bar = Một chú mèo nhỏ sống trên thanh

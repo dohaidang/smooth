@@ -1,6 +1,7 @@
 //! One screen: its two windows, the islands and whatever is open above them.
 use crate::clips::Flight;
 use crate::layout;
+use crate::pet::Pet;
 use crate::stage::Stage;
 use crate::state::*;
 use crate::surface::{px, Cx, Place, Surface};
@@ -239,6 +240,8 @@ pub struct Overlay {
     band: Option<Glass>,
     /// What a skin has painted on that band.
     skin: Option<Dressed>,
+    /// The animal that lives on the bar, if one was chosen.
+    pet: Option<Pet>,
     /// A window fills this screen, up to the bar.
     pub filled: bool,
     /// The thin line where a hidden bar is, and its colour.
@@ -336,6 +339,7 @@ impl Overlay {
             feeler,
             band: None,
             skin: None,
+            pet: None,
             line: None,
             filled: false,
             bars,
@@ -584,6 +588,47 @@ impl Overlay {
         if let Some(stage) = self.skin.as_ref().and_then(|d| d.stage.as_ref()) {
             let _ = stage.pointer(at.map(|(x, y)| (x * self.scale, y * self.scale)));
         }
+    }
+    /// The pet lives here while one is chosen and it can be seen: on a bottom edge, with the bar out, not behind a full-screen window
+    /// and not in a contrast theme. Returns when it is to be looked after again.
+    pub fn pet_tick(&mut self, st: &State) -> Option<Duration> {
+        let wanted = !st.cfg.bar.pet.is_empty() && matches!(self.edge, Edge::Bottom) && self.side == Side::Here && !self.kept_off && st.contrast.is_none();
+        if !wanted {
+            if let Some(p) = self.pet.take() {
+                let _ = p.unmount(&self.bars);
+            }
+            return None;
+        }
+        // On the top edge of the strip of the bar, from near its left end to near its right end.
+        let strip = self.band_place(st, 0.0);
+        let (lo, hi, floor) = (strip.x + 24.0 * self.scale, strip.right() - 42.0 * self.scale, strip.y);
+        if !self.pet.as_ref().is_some_and(|p| p.fits(self.scale, lo, hi, floor)) {
+            if let Some(p) = self.pet.take() {
+                let _ = p.unmount(&self.bars);
+            }
+            let pet = Pet::new(&self.gfx, self.scale, lo, hi, floor).ok()?;
+            pet.mount(&self.bars).ok()?;
+            self.pet = Some(pet);
+        }
+        let pet = self.pet.as_ref()?;
+        let now = Instant::now();
+        // Without movement it stands where it is.
+        if !(st.moves() && !st.saving()) {
+            let _ = pet.rest(now);
+            return None;
+        }
+        pet.step(now).ok()
+    }
+    /// The pointer is at a point of this screen, in units, or has left it. Near the pet, the pet hops: then it says when it is
+    /// next to be looked after.
+    pub fn pet_pointer(&self, at: Option<(f32, f32)>, now: Instant) -> Option<Duration> {
+        let pet = self.pet.as_ref()?;
+        let (x, y) = at?;
+        let at = (x * self.scale, y * self.scale);
+        if !pet.near(at, now) {
+            return None;
+        }
+        pet.touched(now).ok().flatten()
     }
     /// All that is kept free for the bar, in pixels: exactly as deep as `reserve` has it, or a line of the desktop would show.
     /// `over`: so much larger on all sides but the one towards the windows.

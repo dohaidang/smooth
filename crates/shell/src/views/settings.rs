@@ -378,6 +378,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.distance",
             "bar.backing",
             "bar.skin",
+            "bar.pet",
             "bar.locked",
             "bar.scrolling",
         ],
@@ -751,6 +752,9 @@ fn bar(l: &mut List) {
         tr("A scene standing on the bar"),
         &[(tr("Off"), cfg.bar.skin.is_empty(), skin("")), ("Thăng Long", cfg.bar.skin == "thang-long", skin("thang-long")), ("Trống đồng", cfg.bar.skin == "trong-dong", skin("trong-dong"))],
     );
+    // A pet lives on the bar whatever its theme is, and is chosen on its own.
+    let pet = |name: &'static str| -> Change { Rc::new(move |c: &mut Config| c.bar.pet = name.into()) };
+    l.pick(tr("Pet"), tr("A small cat that lives on the bar"), &[(tr("Off"), cfg.bar.pet.is_empty(), pet("")), (tr("Cat"), cfg.bar.pet == "cat", pet("cat"))]);
     l.toggle(tr("Lock the layout"), tr("Islands and apps stay where they are"), cfg.bar.locked, |c| c.bar.locked ^= true);
     l.button(tr("Reset the layout"), tr("The islands you see at the start come back to their places"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.reset_layout())));
     if !cfg.bar.edge.upright() {

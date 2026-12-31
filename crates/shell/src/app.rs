@@ -58,6 +58,8 @@ fn measure_every(on_bar: bool, opened: bool, game: bool, looks: u32) -> Option<u
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
     Minute,
+    /// The pet has done what it was doing, or is to be looked after.
+    Pet,
     Second,
     /// The next second on the clock of the bar.
     Clock,
@@ -742,6 +744,10 @@ impl App {
             self.unpainted += 1;
         }
         self.take_off();
+        // A pet is chosen or sent away, the bar comes out or goes: it is looked after at once, and then when it needs it.
+        if !self.waiting(Tick::Pet) {
+            self.after(Tick::Pet, 0);
+        }
         if std::mem::take(&mut self.reveal) {
             if let Some((n, slot)) = self.front() {
                 let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
@@ -895,6 +901,12 @@ impl App {
     fn tick(&mut self, t: Tick) {
         match t {
             Tick::StartGroup => self.arm_start_group(),
+            Tick::Pet => {
+                let wake = self.screens.iter_mut().filter_map(|s| s.pet_tick(&self.st)).min();
+                if let Some(d) = wake {
+                    self.after(Tick::Pet, d.as_millis() as u64 + 20);
+                }
+            }
             Tick::Minute => {
                 let was = std::mem::replace(&mut self.st.now, util::local_now());
                 let was_day = was.div_euclid(86_400);

@@ -499,6 +499,8 @@ pub struct Bar {
     pub backing: Backing,
     /// The name of a skin: a painted body for the bar and a still scene standing on it. Empty is none. Bottom edge only.
     pub skin: String,
+    /// The name of the pet that lives on the bar: `cat`. Empty is none. Bottom edge only.
+    pub pet: String,
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
@@ -1151,6 +1153,7 @@ impl Default for Bar {
             distance: 8.0,
             backing: Backing::Off,
             skin: String::new(),
+            pet: String::new(),
             icon_size: 26.0,
             magnify: true,
             growth: 1.4,

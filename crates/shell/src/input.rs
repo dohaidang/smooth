@@ -399,6 +399,12 @@ impl App {
             screen.pointer_light(if light && index == n { at } else { None }, self.st.pal.accent);
             screen.stage_pointer(at.filter(|_| index == n));
         }
+        // A pet that the pointer comes near hops, and is looked after again when it has landed.
+        let now = std::time::Instant::now();
+        let wake = self.screens.iter().enumerate().filter_map(|(i, s)| s.pet_pointer(at.filter(|_| i == n), now)).min();
+        if let Some(d) = wake {
+            self.later(Tick::Pet, d.as_millis() as u64 + 20);
+        }
         let win = self.screens[n].input;
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).filter(|(s, _)| self.modal_allows(*s)).map(|(s, p)| (win, s, p));
         self.pointer = at.map(|(x, y)| (win, x, y));

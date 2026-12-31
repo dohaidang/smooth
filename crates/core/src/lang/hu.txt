@@ -1050,3 +1050,6 @@ The golden dragon and the One Pillar Pagoda = The golden dragon and the One Pill
 The Po Klong Garai tower and a dancer = The Po Klong Garai tower and a dancer
 Fire at the fort of Ngoc Hoi = Fire at the fort of Ngoc Hoi
 The Thai Hoa palace and its mandarins = The Thai Hoa palace and its mandarins
+Pet = Pet
+Cat = Cat
+A small cat that lives on the bar = A small cat that lives on the bar

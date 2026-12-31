@@ -99,6 +99,21 @@ pub fn run(args: &[String]) -> Result<()> {
             };
             return layers(&gfx, staged, icons, &dir, &names, scale);
         }
+        if name == "pet" {
+            // The five pictures of the pet side by side, on the colour of the bar, big enough to be seen.
+            use crate::pet::Pose;
+            let out = args.get(1).cloned().unwrap_or("out.png".into());
+            let k = 8.0;
+            let (w, h) = ((5.0 * 22.0 * k) as u32, (18.0 * k) as u32);
+            let px = gfx.offscreen(w, h, k, |p| {
+                p.fill(p.area(), 0.0, st.pal.solid);
+                for (i, pose) in [Pose::Stand, Pose::WalkA, Pose::WalkB, Pose::Sleep, Pose::Hop].into_iter().enumerate() {
+                    p.inner(rect(i as f32 * 22.0 + 2.0, 2.0, 18.0, 14.0), |q| crate::pet::cat(q, pose));
+                }
+            })?;
+            os::image::save_png(std::path::Path::new(&out), &Pixels { w, h, bgra: px })?;
+            return Ok(());
+        }
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");
             std::process::exit(2);
