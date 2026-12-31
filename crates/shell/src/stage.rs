@@ -1,0 +1,386 @@
+//! The stage of a scene on the dock: the layers it is made of, the small things that move on it, and what it is fed with.
+//!
+//! The still parts are painted once (`skin`). What moves is started in the compositor, which runs it at the rate of the
+//! screen on its own thread, so a stage that is alive costs the program nothing and one that is not costs nothing at all.
+//! The stage hears about four things, and nothing else:
+//! - the hour, which repaints the sky when it has moved by twenty minutes;
+//! - the pointer, which the fish of a tank keep away from;
+//! - whether music plays, which the equaliser of the speakers follows;
+//! - whether it is `alive`: not while power is saved, not with animations off, not while the dock is hidden. Then everything
+//!   stands where it was, at a place that was chosen for the picture.
+//!
+//! A stage lies in the layer of the band that is not clipped and is no part of the input window, so it never takes a click.
+use crate::skin::{self, Kind, Skin, SCENE};
+use smooth_compose::glass::span;
+use smooth_compose::{Gfx, Layer};
+use smooth_core::color::{rgb, Color};
+use smooth_core::Rect;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use windows::core::*;
+use windows::UI::Composition::*;
+use windows_numerics::{Vector2, Vector3};
+
+fn v3(x: f32, y: f32) -> Vector3 {
+    Vector3 { X: x, Y: y, Z: 0.0 }
+}
+
+/// The same numbers for the same stage; a repaint or a rebuild puts everything where it was.
+struct Rng(u32);
+impl Rng {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.0 >> 8) as f32 / (1u32 << 24) as f32
+    }
+    fn between(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// One small thing that crosses the stage again and again, on a straight line.
+struct Mover {
+    holder: ContainerVisual,
+    layer: Layer,
+    /// Where the line begins and ends, along the way it goes, and where it lies across it. Pixels.
+    from: f32,
+    to: f32,
+    across: f32,
+    vertical: bool,
+    secs: f32,
+    /// Seconds before the first crossing begins, so that they do not all set out together.
+    delay: f32,
+    /// Where it stands when nothing moves, between `from` and `to`.
+    rest: f32,
+    size: (f32, f32),
+    /// It keeps away from the pointer.
+    shy: bool,
+    scared: Cell<Option<Instant>>,
+}
+
+impl Mover {
+    /// Where it is along its line `t` after the stage came alive, if it has set out.
+    fn at(&self, t: Duration) -> Option<f32> {
+        let t = t.as_secs_f32() - self.delay;
+        (t >= 0.0).then_some(self.from + (t % self.secs) / self.secs * (self.to - self.from))
+    }
+    fn place(&self, along: f32) -> Result<()> {
+        self.holder.SetOffset(if self.vertical { v3(self.across, along) } else { v3(along, self.across) })
+    }
+}
+
+/// A bar of the equaliser.
+struct Bar {
+    layer: Layer,
+    secs: f32,
+    seed: u32,
+}
+
+pub struct Stage {
+    gfx: Rc<Gfx>,
+    kind: Kind,
+    skin: Skin,
+    scale: f32,
+    /// The strip of the bar, in pixels of the screen.
+    area: Rect,
+    root: ContainerVisual,
+    /// What does not move: the sky and the bank, or the glass of the tank.
+    still: Option<Layer>,
+    movers: Vec<Mover>,
+    bars: Vec<Bar>,
+    bucket: Cell<i32>,
+    alive: Cell<bool>,
+    playing: Cell<bool>,
+    since: Cell<Instant>,
+}
+
+const FISH: [u32; 6] = [0xff9f5a, 0xffd25a, 0xff6f7d, 0x9fe08a, 0x7fc4ff, 0xf4f4f4];
+
+/// How to make one mover; sizes are in units of the interface, `along`, `across` and `speed` in pixels.
+struct Spec {
+    size: (f32, f32),
+    along: (f32, f32),
+    across: f32,
+    speed: f32,
+    rest: f32,
+    shy: bool,
+    vertical: bool,
+}
+
+impl Stage {
+    /// `area`: the strip of the bar in pixels. `hour`: of the day, as a fraction.
+    pub fn new(gfx: &Rc<Gfx>, skin: Skin, area: Rect, scale: f32, hour: f32, accent: Color) -> Result<Stage> {
+        let Some(kind) = skin.stage else { return Err(Error::from(windows::Win32::Foundation::E_INVALIDARG)) };
+        let root = gfx.compositor.CreateContainerVisual()?;
+        let units = |px: f32| px / scale;
+        let top = area.y - (SCENE * scale).round() + 1.0;
+        let mut s = Stage {
+            gfx: gfx.clone(),
+            kind,
+            skin,
+            scale,
+            area,
+            root,
+            still: None,
+            movers: vec![],
+            bars: vec![],
+            bucket: Cell::new(-1),
+            alive: Cell::new(false),
+            playing: Cell::new(false),
+            since: Cell::new(Instant::now()),
+        };
+        let mut rng = Rng(0x7f4a_7c15);
+        let (left, right) = (area.x, area.right());
+        match kind {
+            Kind::Riverside => {
+                let sky = gfx.layer()?;
+                sky.paint(units(area.w), SCENE, scale, |p| skin::riverside(p, &skin, hour))?;
+                sky.visual.SetOffset(v3(area.x, top))?;
+                s.root.Children()?.InsertAtTop(&sky.visual)?;
+                s.bucket.set((hour * 3.0) as i32);
+                s.still = Some(sky);
+                // Clouds high up, a boat on the river.
+                for i in 0..(units(area.w) / 700.0) as usize + 1 {
+                    let w = rng.between(40.0, 60.0);
+                    let speed = rng.between(5.0, 9.0) * scale;
+                    let sp = Spec {
+                        size: (w, w * 0.36),
+                        along: (left - w * scale, right),
+                        across: top + rng.between(1.0, 8.0) * scale,
+                        speed,
+                        rest: (i as f32 * 0.37 + 0.1) % 1.0,
+                        shy: false,
+                        vertical: false,
+                    };
+                    s.add(sp, &mut rng, |p| skin::cloud(p, 0.35))?;
+                }
+                for i in 0..(units(area.w) / 1100.0) as usize + 1 {
+                    let sp = Spec {
+                        size: (28.0, 14.0),
+                        along: (left - 30.0 * scale, right),
+                        across: area.y - 12.0 * scale,
+                        speed: 7.0 * scale,
+                        rest: (0.25 + i as f32 * 0.5) % 1.0,
+                        shy: false,
+                        vertical: false,
+                    };
+                    s.add(sp, &mut rng, |p| skin::boat(p))?;
+                }
+            }
+            Kind::Aquarium => {
+                let tank = gfx.layer()?;
+                tank.paint(units(area.w), SCENE, scale, |p| skin::tank(p))?;
+                tank.visual.SetOffset(v3(area.x, top))?;
+                s.root.Children()?.InsertAtTop(&tank.visual)?;
+                s.still = Some(tank);
+                let n = ((units(area.w) / 240.0) as usize + 2).min(8);
+                for i in 0..n {
+                    let k = rng.between(0.8, 1.4);
+                    let (w, h) = (22.0 * k, 12.0 * k);
+                    let flip = i % 2 == 1;
+                    let col = rgb(FISH[i % FISH.len()]);
+                    let y = top + rng.between(5.0, SCENE - 14.0 - h) * scale;
+                    let speed = rng.between(16.0, 38.0) * scale;
+                    let along = if flip { (right + w * scale, left - w * scale) } else { (left - w * scale, right + w * scale) };
+                    let sp = Spec { size: (w, h), along, across: y, speed, rest: (i as f32 + rng.next() * 0.5) / n as f32, shy: true, vertical: false };
+                    s.add(sp, &mut rng, move |p| skin::fish(p, col, flip))?;
+                }
+                for i in 0..((units(area.w) / 260.0) as usize + 3).min(9) {
+                    let x = left + rng.between(0.05, 0.95) * area.w;
+                    let speed = rng.between(7.0, 13.0) * scale;
+                    let sp = Spec { size: (5.0, 5.0), along: (area.y - 8.0 * scale, top + 2.0 * scale), across: x, speed, rest: (i as f32 * 0.29 + 0.2) % 1.0, shy: false, vertical: true };
+                    s.add(sp, &mut rng, |p| skin::bubble(p))?;
+                }
+            }
+            Kind::Speakers => {
+                // Five bars on each cone, standing on the same line.
+                let cy = area.y + area.h / 2.0;
+                for cx in [34.0 * scale + area.x, right - 34.0 * scale] {
+                    for i in 0..5 {
+                        let (w, h) = (3.0, 18.0);
+                        let layer = gfx.layer()?;
+                        layer.paint(w, h, scale, |p| skin::bar(p, accent))?;
+                        let (wp, hp) = (w * scale, h * scale);
+                        layer.visual.SetOffset(v3(cx + (i as f32 - 2.0) * 5.0 * scale - wp / 2.0, cy + 9.0 * scale - hp))?;
+                        layer.visual.SetCenterPoint(v3(wp / 2.0, hp))?;
+                        layer.visual.SetScale(Vector3 { X: 1.0, Y: 0.12, Z: 1.0 })?;
+                        s.root.Children()?.InsertAtTop(&layer.visual)?;
+                        s.bars.push(Bar { layer, secs: rng.between(0.55, 1.05), seed: rng.0 });
+                    }
+                }
+            }
+        }
+        for m in &s.movers {
+            m.place(m.from + m.rest * (m.to - m.from))?;
+            m.holder.SetIsVisible(m.shy || !m.vertical)?;
+        }
+        Ok(s)
+    }
+
+    fn add(&mut self, sp: Spec, rng: &mut Rng, draw: impl FnOnce(&mut smooth_compose::Painter)) -> Result<()> {
+        let layer = self.gfx.layer()?;
+        layer.paint(sp.size.0, sp.size.1, self.scale, draw)?;
+        let holder = self.gfx.compositor.CreateContainerVisual()?;
+        holder.Children()?.InsertAtTop(&layer.visual)?;
+        self.root.Children()?.InsertAtTop(&holder)?;
+        let (from, to) = sp.along;
+        let secs = ((to - from).abs() / sp.speed).max(4.0);
+        self.movers.push(Mover {
+            holder,
+            layer,
+            from,
+            to,
+            across: sp.across,
+            vertical: sp.vertical,
+            secs,
+            delay: rng.between(0.0, secs),
+            rest: sp.rest,
+            size: (sp.size.0 * self.scale, sp.size.1 * self.scale),
+            shy: sp.shy,
+            scared: Cell::new(None),
+        });
+        Ok(())
+    }
+
+    pub fn mount(&self, above: &ContainerVisual) -> Result<()> {
+        above.Children()?.InsertAtTop(&self.root)
+    }
+    pub fn unmount(&self, above: &ContainerVisual) -> Result<()> {
+        above.Children()?.Remove(&self.root)
+    }
+
+    /// The device was replaced since something of it was painted.
+    pub fn stale(&self) -> bool {
+        self.still.as_ref().is_some_and(Layer::stale) || self.movers.iter().any(|m| m.layer.stale()) || self.bars.iter().any(|b| b.layer.stale())
+    }
+
+    /// Everything moves, or everything stands still.
+    pub fn set_alive(&self, on: bool) -> Result<()> {
+        if self.alive.replace(on) == on {
+            return Ok(());
+        }
+        self.since.set(Instant::now());
+        let c = &self.gfx.compositor;
+        for m in &self.movers {
+            let axis = if m.vertical { h!("Offset.Y") } else { h!("Offset.X") };
+            if on {
+                m.place(m.from)?;
+                let a = c.CreateScalarKeyFrameAnimation()?;
+                a.InsertKeyFrame(0.0, m.from)?;
+                a.InsertKeyFrameWithEasingFunction(1.0, m.to, &c.CreateLinearEasingFunction()?)?;
+                a.SetDuration(span(Duration::from_secs_f32(m.secs)))?;
+                a.SetDelayTime(span(Duration::from_secs_f32(m.delay)))?;
+                a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                m.holder.StartAnimation(axis, &a)?;
+                m.holder.SetIsVisible(true)?;
+            } else {
+                m.holder.StopAnimation(axis)?;
+                m.place(m.from + m.rest * (m.to - m.from))?;
+                // Bubbles that do not rise are only dots on the glass.
+                m.holder.SetIsVisible(m.shy || !m.vertical)?;
+            }
+        }
+        self.equalise()
+    }
+
+    /// The hour of the day, as a fraction. The sky is painted again every twenty minutes.
+    pub fn set_hour(&self, hour: f32) -> Result<()> {
+        let bucket = (hour * 3.0) as i32;
+        let (Some(sky), Kind::Riverside) = (&self.still, self.kind) else { return Ok(()) };
+        if self.bucket.replace(bucket) != bucket {
+            sky.paint(self.area.w / self.scale, SCENE, self.scale, |p| skin::riverside(p, &self.skin, hour))?;
+        }
+        Ok(())
+    }
+
+    pub fn set_playing(&self, on: bool) -> Result<()> {
+        if self.playing.replace(on) == on {
+            return Ok(());
+        }
+        self.equalise()
+    }
+
+    /// The bars dance while music plays and the stage is alive, and lie low otherwise.
+    fn equalise(&self) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let dance = self.alive.get() && self.playing.get();
+        for b in &self.bars {
+            let v = &b.layer.visual;
+            if dance {
+                let mut rng = Rng(b.seed);
+                let a = c.CreateScalarKeyFrameAnimation()?;
+                let first = rng.between(0.25, 1.0);
+                a.InsertKeyFrame(0.0, first)?;
+                for t in [0.25, 0.5, 0.75] {
+                    a.InsertKeyFrame(t, rng.between(0.15, 1.0))?;
+                }
+                a.InsertKeyFrame(1.0, first)?;
+                a.SetDuration(span(Duration::from_secs_f32(b.secs)))?;
+                a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                v.StartAnimation(h!("Scale.Y"), &a)?;
+            } else {
+                v.StopAnimation(h!("Scale.Y"))?;
+                v.SetScale(Vector3 { X: 1.0, Y: 0.12, Z: 1.0 })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The pointer is at a point of the screen, in pixels, or has left it. Fish near it dart out of its way.
+    pub fn pointer(&self, at: Option<(f32, f32)>) -> Result<()> {
+        let (Some((px, py)), Kind::Aquarium, true) = (at, self.kind, self.alive.get()) else { return Ok(()) };
+        let top = self.area.y - (SCENE + 24.0) * self.scale;
+        if py < top || py > self.area.bottom() {
+            return Ok(());
+        }
+        let (now, c) = (Instant::now(), &self.gfx.compositor);
+        let t = now.duration_since(self.since.get());
+        let (floor, ceiling) = (self.area.y - 4.0 * self.scale, self.area.y - (SCENE - 2.0) * self.scale);
+        for m in self.movers.iter().filter(|m| m.shy) {
+            if m.scared.get().is_some_and(|s| now.duration_since(s) < Duration::from_millis(1100)) {
+                continue;
+            }
+            let Some(x) = m.at(t) else { continue };
+            let centre = (x + m.size.0 / 2.0, m.across + m.size.1 / 2.0);
+            if (centre.0 - px).abs() > 90.0 * self.scale {
+                continue;
+            }
+            m.scared.set(Some(now));
+            // Away from the pointer, as far as the glass lets it.
+            let room = if centre.1 < py { ceiling - m.across } else { floor - (m.across + m.size.1) };
+            let dodge = room.clamp(-18.0 * self.scale, 18.0 * self.scale);
+            let a = c.CreateScalarKeyFrameAnimation()?;
+            a.InsertKeyFrame(0.0, 0.0)?;
+            a.InsertKeyFrameWithEasingFunction(0.3, dodge, &c.CreateCubicBezierEasingFunction(Vector2 { X: 0.1, Y: 0.9 }, Vector2 { X: 0.3, Y: 1.0 })?)?;
+            a.InsertKeyFrame(1.0, 0.0)?;
+            a.SetDuration(span(Duration::from_millis(1000)))?;
+            m.layer.visual.StartAnimation(h!("Offset.Y"), &a)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sky_goes_round_the_clock() {
+        let (_, _, midnight) = skin::sky(0.0);
+        let (_, _, noon) = skin::sky(12.0);
+        let (_, _, dusk) = skin::sky(19.0);
+        assert_eq!((midnight, noon), (1.0, 0.0));
+        assert!(dusk > 0.0 && dusk < 1.0);
+        // The end of the day meets its beginning.
+        assert_eq!(skin::sky(24.0).2, skin::sky(0.0).2);
+    }
+
+    #[test]
+    fn every_name_of_core_is_known_to_the_shell() {
+        for theme in smooth_core::themes::THEMES {
+            if let Some(art) = theme.art {
+                assert!(skin::named(art).is_some(), "{art}");
+            }
+        }
+    }
+}

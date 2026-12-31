@@ -997,7 +997,8 @@ impl State {
             return;
         }
         let look = &self.cfg.look;
-        self.pal = Palette::new(dark, accent, look.tint);
+        self.pal = look.preset.palette(dark, accent, look.tint);
+        let dark = self.pal.dark;
         let line = match look.border {
             Border::Normal => return,
             Border::Clear if dark => Color::WHITE.alpha(0.45),
@@ -1517,6 +1518,22 @@ pub mod tests {
             assert_eq!(now(Animations::Windows, Saving::Windows), (windows, windows));
             assert_eq!(now(Animations::On, Saving::Always), (true, true));
             assert_eq!(now(Animations::Off, Saving::Never), (false, false));
+        }
+    }
+    /// A dock theme only changes the normal look; what Windows asks for in a contrast theme stays.
+    #[test]
+    fn a_dock_theme_never_replaces_a_contrast_theme() {
+        use smooth_core::color::{rgb, Contrast, Palette};
+        let mut st = with(vec![]);
+        let c = Contrast { window: rgb(0x000000), text: rgb(0xffffff), highlight: rgb(0xd6b4fd), highlight_text: rgb(0x2b2b2b), link: rgb(0x8080ff) };
+        st.contrast = Some(c);
+        let expected = Palette::contrast(c);
+        let plain = crate::views::radius(&st, &What::Start, (300.0, 300.0));
+        for theme in smooth_core::themes::THEMES {
+            st.cfg.look.preset = theme.id;
+            st.colour(true, rgb(0x70bfff));
+            assert_eq!((st.pal.tint, st.pal.solid, st.pal.edge.is_some()), (expected.tint, expected.solid, true), "{}", theme.name);
+            assert_eq!(crate::views::radius(&st, &What::Start, (300.0, 300.0)), plain, "{}", theme.name);
         }
     }
     #[test]

@@ -1,11 +1,33 @@
-//! Skins: a body painted on the strip of the bar, and a still scene that stands on it.
-//! Both are drawn once with the painter; nothing moves, so nothing costs anything while idle.
+//! What is painted on the strip of the bar and above it: the body (a material or a colour with a pattern) and a still scene
+//! that stands on it. Everything here is drawn once with the painter into a layer; what moves is the business of `stage`.
+//! The colours of a body are close to `ThemeId::body` in `core`, which is what the palette is checked against.
 use smooth_compose::Painter;
 use smooth_core::color::{rgb, Color};
 use smooth_core::{rect, Rect};
 
 /// How high the scene stands above the bar, in units of the interface.
 pub const SCENE: f32 = 40.0;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pattern {
+    Waves,
+    Slate,
+    Wood,
+    Tile,
+    Lacquer,
+    Hatch,
+    Filament,
+    Mesh,
+    Water,
+}
+
+/// What the stage puts on the scene and keeps moving.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Riverside,
+    Aquarium,
+    Speakers,
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Landmark {
@@ -15,9 +37,9 @@ enum Landmark {
     Drum,
 }
 
-pub struct Skin {
-    body: (Color, Color),
-    wave: Color,
+/// A landscape: hills, trees and buildings.
+#[derive(Clone, Copy)]
+pub struct Land {
     far: Color,
     near: Color,
     tree: Color,
@@ -27,79 +49,280 @@ pub struct Skin {
     landmark: Landmark,
 }
 
+#[derive(Clone, Copy)]
+pub struct Skin {
+    pub body: (Color, Color),
+    /// The colour of the lines and dots of the pattern.
+    pub tone: Color,
+    pub pattern: Pattern,
+    pub land: Option<Land>,
+    pub stage: Option<Kind>,
+}
+
+const NONE: Skin = Skin { body: (rgb(0), rgb(0)), tone: rgb(0), pattern: Pattern::Waves, land: None, stage: None };
+
 /// The skin of that name, if there is one.
 pub fn named(name: &str) -> Option<Skin> {
     Some(match name.trim().to_lowercase().as_str() {
         "thang-long" => Skin {
             body: (rgb(0x2f8f83), rgb(0x1b5a5a)),
-            wave: rgb(0xbfe9dc).alpha(0.22),
-            far: rgb(0xe9b99a),
-            near: rgb(0x8cc4a0),
-            tree: rgb(0x2e7d4f),
-            wood: rgb(0x6b3a2a),
-            roof: rgb(0xb5442f),
-            sun: rgb(0xffd27a),
-            landmark: Landmark::Pagoda,
+            tone: rgb(0xbfe9dc).alpha(0.22),
+            land: Some(Land { far: rgb(0xe9b99a), near: rgb(0x8cc4a0), tree: rgb(0x2e7d4f), wood: rgb(0x6b3a2a), roof: rgb(0xb5442f), sun: rgb(0xffd27a), landmark: Landmark::Pagoda }),
+            ..NONE
         },
         "trong-dong" => Skin {
             body: (rgb(0x8a6a2f), rgb(0x4e3a18)),
-            wave: rgb(0xf0d58a).alpha(0.2),
-            far: rgb(0xc9a45c),
-            near: rgb(0x9a7a3a),
-            tree: rgb(0x4f6b2f),
-            wood: rgb(0x3b2a14),
-            roof: rgb(0xd8b45a),
-            sun: rgb(0xe6c36a),
-            landmark: Landmark::Drum,
+            tone: rgb(0xf0d58a).alpha(0.2),
+            land: Some(Land { far: rgb(0xc9a45c), near: rgb(0x9a7a3a), tree: rgb(0x4f6b2f), wood: rgb(0x3b2a14), roof: rgb(0xd8b45a), sun: rgb(0xe6c36a), landmark: Landmark::Drum }),
+            ..NONE
         },
+        "slate" => Skin { body: (rgb(0x3a4046), rgb(0x262b30)), tone: rgb(0xffffff), pattern: Pattern::Slate, ..NONE },
+        "wood" => Skin { body: (rgb(0x6f4626), rgb(0x4a2e18)), tone: rgb(0x2a170a), pattern: Pattern::Wood, ..NONE },
+        "tile" => Skin { body: (rgb(0xefe3cc), rgb(0xe2d2b4)), tone: rgb(0x1f6f8b), pattern: Pattern::Tile, ..NONE },
+        "lacquer" => Skin { body: (rgb(0x8e1b1b), rgb(0x4a0c10)), tone: rgb(0xe8c15a), pattern: Pattern::Lacquer, ..NONE },
+        "graphite" => Skin { body: (rgb(0x44464a), rgb(0x2e3033)), tone: rgb(0xffffff), pattern: Pattern::Hatch, ..NONE },
+        "filament" => Skin { body: (rgb(0x1c1510), rgb(0x120d09)), tone: rgb(0xffb347), pattern: Pattern::Filament, ..NONE },
+        "speakers" => Skin { body: (rgb(0x2b2d31), rgb(0x1c1d20)), tone: rgb(0x7ce0a3), pattern: Pattern::Mesh, stage: Some(Kind::Speakers), ..NONE },
+        "riverside" => Skin {
+            body: (rgb(0x2d6f7a), rgb(0x1d4a55)),
+            tone: rgb(0xcdeff0).alpha(0.2),
+            pattern: Pattern::Water,
+            // The bank, in silhouette.
+            land: Some(Land { far: rgb(0x2a4a52), near: rgb(0x1d3a40), tree: rgb(0x1f4d3a), wood: rgb(0x1a2a30), roof: rgb(0x2b1f22), sun: rgb(0xffd27a), landmark: Landmark::Pagoda }),
+            stage: Some(Kind::Riverside),
+        },
+        "aquarium" => Skin { body: (rgb(0x1f7fa3), rgb(0x0f4565)), tone: rgb(0xcdf3ff).alpha(0.16), pattern: Pattern::Water, stage: Some(Kind::Aquarium), ..NONE },
         _ => return None,
     })
 }
 
-/// The body of the bar: a colour that fades, with rows of small waves.
+impl Skin {
+    /// Is there a still scene to put above the bar? A stage draws its own.
+    pub fn has_scene(&self) -> bool {
+        self.land.is_some() && self.stage.is_none()
+    }
+}
+
+/// Always the same numbers for the same picture, so that a repaint changes nothing.
+struct Rng(u32);
+impl Rng {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.0 >> 8) as f32 / (1u32 << 24) as f32
+    }
+    fn between(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// The body of the bar.
 pub fn body(p: &Painter, s: &Skin) {
     let a = p.area();
     p.fill_gradient(a, 0.0, &[(0.0, s.body.0), (1.0, s.body.1)], false);
+    let mut rng = Rng(0x2545_f491);
+    match s.pattern {
+        Pattern::Waves => scales(p, &a, s.tone),
+        Pattern::Slate => slate(p, &a, &mut rng, s.tone),
+        Pattern::Wood => wood(p, &a, &mut rng, s.tone),
+        Pattern::Tile => tiles(p, &a, s),
+        Pattern::Lacquer => lacquer(p, &a, s.tone),
+        Pattern::Hatch => hatch(p, &a, &mut rng, s.tone),
+        Pattern::Filament => filament(p, &a, s.tone),
+        Pattern::Mesh => mesh(p, &a, s.tone),
+        Pattern::Water => water(p, &a, &mut rng, s.tone),
+    }
+    p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(if s.pattern == Pattern::Tile { 0.5 } else { 0.12 }));
+}
+
+/// Rows of small waves.
+fn scales(p: &Painter, a: &Rect, col: Color) {
     const PITCH: f32 = 22.0;
-    let mut row = 0;
     let mut y = 9.0;
+    let mut row = 0;
     while y < a.h + PITCH {
-        let shift = if row % 2 == 0 { 0.0 } else { PITCH / 2.0 };
-        let mut x = shift - PITCH;
+        let mut x = if row % 2 == 0 { 0.0 } else { PITCH / 2.0 } - PITCH;
         while x < a.w + PITCH {
-            p.arc(x, y, PITCH / 2.0, 1.0, 0.25, 0.75, s.wave);
+            p.arc(x, y, PITCH / 2.0, 1.0, 0.25, 0.75, col);
             x += PITCH;
         }
         y += PITCH / 2.0;
         row += 1;
     }
-    p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, s.wave.alpha(0.5));
 }
+
+/// Plates of stone with seams and a fine grit.
+fn slate(p: &Painter, a: &Rect, rng: &mut Rng, white: Color) {
+    let mut y = 0.0;
+    while y < a.h {
+        let h = rng.between(14.0, 22.0);
+        p.fill(rect(0.0, y, a.w, 1.0), 0.0, Color::BLACK.alpha(0.28));
+        let mut x = rng.between(0.0, 40.0);
+        while x < a.w {
+            p.fill(rect(x, y, 1.0, h), 0.0, Color::BLACK.alpha(0.22));
+            p.fill(rect(x + 1.0, y + 1.0, 1.0, h - 1.0), 0.0, white.alpha(0.05));
+            x += rng.between(36.0, 90.0);
+        }
+        y += h;
+    }
+    for _ in 0..(a.w * a.h / 70.0) as usize {
+        p.circle(rng.between(0.0, a.w), rng.between(0.0, a.h), rng.between(0.3, 0.8), white.alpha(rng.between(0.03, 0.09)));
+    }
+}
+
+/// Planks with grain and the odd knot.
+fn wood(p: &Painter, a: &Rect, rng: &mut Rng, dark: Color) {
+    const PLANK: f32 = 11.0;
+    let mut y = 0.0;
+    while y < a.h {
+        for _ in 0..8 {
+            let len = rng.between(40.0, 190.0);
+            p.fill(rect(rng.between(-20.0, a.w), y + rng.between(1.5, PLANK - 1.5), len, 0.8), 0.0, dark.alpha(rng.between(0.08, 0.2)));
+        }
+        p.fill(rect(0.0, y, a.w, 1.0), 0.0, dark.alpha(0.55));
+        p.fill(rect(0.0, y + 1.0, a.w, 1.0), 0.0, Color::WHITE.alpha(0.05));
+        y += PLANK;
+    }
+    for _ in 0..(a.w / 260.0) as usize + 1 {
+        let (x, y) = (rng.between(0.0, a.w), rng.between(4.0, a.h - 4.0));
+        p.circle(x, y, 3.4, dark.alpha(0.35));
+        p.circle(x, y, 1.8, dark.alpha(0.3));
+    }
+}
+
+/// Encaustic tiles: two grounds in a chequer and a flower on each.
+fn tiles(p: &Painter, a: &Rect, s: &Skin) {
+    const T: f32 = 22.0;
+    let (cols, rows) = ((a.w / T) as i32 + 1, (a.h / T) as i32 + 1);
+    for j in 0..rows {
+        for i in 0..cols {
+            let (x, y) = (i as f32 * T, j as f32 * T);
+            let (cx, cy) = (x + T / 2.0, y + T / 2.0);
+            // Faint, so that the text of the islands on it stays easy to read.
+            if (i + j) % 2 == 0 {
+                p.fill(rect(x, y, T, T), 0.0, s.tone.alpha(0.07));
+            }
+            p.circle(cx, cy, 6.5, s.tone.alpha(0.13));
+            p.circle(cx, cy, 3.4, s.body.0.alpha(0.7));
+            for (dx, dy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] {
+                let (px, py) = (cx + dx * 9.0, cy + dy * 9.0);
+                p.contours(&[vec![(0.0, -3.0), (2.5, 0.0), (0.0, 3.0), (-2.5, 0.0)]], rect(px, py, 0.0, 0.0), s.tone.alpha(0.16));
+            }
+            p.fill(rect(x, y, T, 0.7), 0.0, s.tone.alpha(0.14));
+            p.fill(rect(x, y, 0.7, T), 0.0, s.tone.alpha(0.14));
+        }
+    }
+}
+
+/// A glossy surface with a gold line and slow clouds in gold.
+fn lacquer(p: &Painter, a: &Rect, gold: Color) {
+    let mut x = 18.0;
+    let mut row = 0;
+    while x < a.w + 40.0 {
+        let y = if row % 2 == 0 { a.h * 0.62 } else { a.h * 0.8 };
+        p.arc(x, y, 9.0, 1.0, 0.3, 0.7, gold.alpha(0.2));
+        p.arc(x + 9.0, y, 6.0, 1.0, 0.3, 0.7, gold.alpha(0.2));
+        x += 34.0;
+        row += 1;
+    }
+    p.fill(rect(0.0, 2.5, a.w, 1.0), 0.0, gold.alpha(0.85));
+    p.fill_gradient(rect(0.0, 0.0, a.w, a.h * 0.5), 0.0, &[(0.0, Color::WHITE.alpha(0.16)), (1.0, Color::WHITE.alpha(0.02))], false);
+}
+
+/// Pencil shading: fine slanting lines and a grain of paper.
+fn hatch(p: &Painter, a: &Rect, rng: &mut Rng, white: Color) {
+    let mut x = -a.h;
+    while x < a.w {
+        p.contours(&[vec![(x, 0.0), (x + 0.9, 0.0), (x + a.h + 0.9, a.h), (x + a.h, a.h)]], rect(0.0, 0.0, 0.0, 0.0), white.alpha(0.09));
+        x += 5.0;
+    }
+    let mut x = 0.0;
+    while x < a.w + a.h {
+        p.contours(&[vec![(x, 0.0), (x - 0.7, 0.0), (x - a.h - 0.7, a.h), (x - a.h, a.h)]], rect(0.0, 0.0, 0.0, 0.0), white.alpha(0.05));
+        x += rng.between(14.0, 30.0);
+    }
+}
+
+/// How high the wire runs at a point `x` along the bar, from the bottom (0 to 1). It stays low, under the islands.
+fn wire(x: f32) -> f32 {
+    0.16 + 0.07 * (x * 0.012).sin() + 0.03 * (x * 0.041).sin()
+}
+
+/// A wire that glows: the same line drawn wide and faint, then narrow and bright, with a bead of light now and then.
+fn filament(p: &Painter, a: &Rect, glow: Color) {
+    let n = (a.w / 12.0) as usize + 2;
+    let line: Vec<f32> = (0..n).map(|i| wire(i as f32 * 12.0)).collect();
+    let band = rect(0.0, 0.0, a.w, a.h);
+    for (w, k) in [(9.0, 0.05), (5.0, 0.1), (2.6, 0.25), (1.2, 0.9)] {
+        p.chart(band, &line, w, glow.alpha(k), false);
+    }
+    let mut x = 60.0;
+    while x < a.w {
+        let y = a.h * (1.0 - wire(x));
+        p.circle(x, y, 5.0, glow.alpha(0.18));
+        p.circle(x, y, 2.0, rgb(0xfff1c9).alpha(0.95));
+        x += 190.0;
+    }
+}
+
+/// A speaker grille: a grid of holes, and a cone at each end.
+fn mesh(p: &Painter, a: &Rect, accent: Color) {
+    let mut y = 3.0;
+    let mut row = 0;
+    while y < a.h {
+        let mut x = if row % 2 == 0 { 3.0 } else { 5.5 };
+        while x < a.w {
+            p.circle(x, y, 1.1, Color::BLACK.alpha(0.5));
+            x += 5.0;
+        }
+        y += 4.5;
+        row += 1;
+    }
+    for cx in [34.0, a.w - 34.0] {
+        let cy = a.h / 2.0;
+        p.circle(cx, cy, 25.0, Color::BLACK.alpha(0.55));
+        p.circle(cx, cy, 22.0, rgb(0x3b3d42));
+        p.circle(cx, cy, 15.0, rgb(0x2a2b2f));
+        p.circle(cx, cy, 7.0, rgb(0x4a4c52));
+        p.circle(cx, cy, 2.0, accent.alpha(0.8));
+    }
+}
+
+/// Water: bands of light and a few ripples.
+fn water(p: &Painter, a: &Rect, rng: &mut Rng, light: Color) {
+    let mut y = 8.0;
+    while y < a.h {
+        let n = (a.w / 24.0) as usize + 2;
+        let phase = rng.between(0.0, 6.0);
+        let line: Vec<f32> = (0..n).map(|i| 0.5 + 0.35 * (i as f32 * 0.9 + phase).sin()).collect();
+        p.chart(rect(0.0, y - 2.0, a.w, 4.0), &line, 0.9, light, false);
+        y += 11.0;
+    }
+}
+
+// ----- landscapes, still ---------------------------------------------------------------------------------------
 
 /// What stands on the bar. It is `SCENE` high and as wide as the screen; its bottom edge is the top of the bar.
 pub fn scene(p: &Painter, s: &Skin) {
-    let a = p.area();
+    let (a, Some(l)) = (p.area(), s.land) else { return };
+    sun(p, &l, &a, 0.74, 8.0, 1.0);
+    bank(p, &a, &l);
+}
+
+/// Hills, then something big every so often, and trees between.
+fn bank(p: &Painter, a: &Rect, l: &Land) {
     let base = a.h;
-    sun(p, s, &a);
-    hills(p, &a, s.far, 14.0, 9.0, 0.011, 1.3);
-    hills(p, &a, s.near, 6.0, 5.0, 0.019, 4.1);
-    let mut seed = 0x9e37_79b9_u32;
-    let mut next = || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (seed >> 8) as f32 / (1u32 << 24) as f32
-    };
-    // Something big every so often; the rest is trees.
-    let step = 420.0;
-    let mut k = 0;
-    let mut x = 150.0;
+    hills(p, a, l.far, 14.0, 9.0, 0.011, 1.3);
+    hills(p, a, l.near, 6.0, 5.0, 0.019, 4.1);
+    let mut rng = Rng(0x9e37_79b9);
+    let (step, mut k, mut x) = (420.0, 0, 150.0);
     let mut marks: Vec<f32> = vec![];
     while x < a.w - 60.0 {
-        let at = x + next() * 60.0;
-        match (s.landmark, k % 3) {
-            (Landmark::Pagoda, 0) => pillar_pagoda(p, s, at, base),
-            (Landmark::Pagoda, 1) => tower(p, s, at, base),
-            (Landmark::Drum, 0) => drum(p, s, at, base),
-            _ => house(p, s, at, base),
+        let at = x + rng.next() * 60.0;
+        match (l.landmark, k % 3) {
+            (Landmark::Pagoda, 0) => pillar_pagoda(p, l, at, base),
+            (Landmark::Pagoda, 1) => tower(p, l, at, base),
+            (Landmark::Drum, 0) => drum(p, l, at, base),
+            _ => house(p, l, at, base),
         }
         marks.push(at);
         x += step;
@@ -107,16 +330,17 @@ pub fn scene(p: &Painter, s: &Skin) {
     }
     let mut x = 20.0;
     while x < a.w - 10.0 {
-        x += 38.0 + next() * 46.0;
+        x += 38.0 + rng.next() * 46.0;
         if marks.iter().all(|m| (m - x).abs() > 46.0) {
-            tree(p, s, x, base, 0.8 + next() * 0.6);
+            tree(p, l, x, base, 0.8 + rng.next() * 0.6);
         }
     }
 }
 
-fn sun(p: &Painter, s: &Skin, a: &Rect) {
-    for (r, k) in [(30.0, 0.15), (22.0, 0.35), (15.0, 0.9)] {
-        p.circle(a.w * 0.74, a.h - 8.0, r, s.sun.alpha(k));
+/// A sun, or a moon, with its halo. `at` is across the picture, `y` above the bottom.
+fn sun(p: &Painter, l: &Land, a: &Rect, at: f32, y: f32, k: f32) {
+    for (r, v) in [(30.0, 0.15), (22.0, 0.35), (15.0, 0.9)] {
+        p.circle(a.w * at, a.h - y, r, l.sun.alpha(v * k));
     }
 }
 
@@ -133,11 +357,11 @@ fn hills(p: &Painter, a: &Rect, col: Color, lift: f32, swing: f32, rate: f32, ph
     p.contours(&[line], rect(a.x, a.y, a.w, a.h), col);
 }
 
-fn tree(p: &Painter, s: &Skin, x: f32, base: f32, k: f32) {
-    p.fill(rect(x - 1.0, base - 9.0 * k, 2.0, 9.0 * k), 0.0, s.wood);
-    p.circle(x, base - 12.0 * k, 6.5 * k, s.tree);
-    p.circle(x - 3.5 * k, base - 9.0 * k, 4.5 * k, s.tree);
-    p.circle(x + 3.5 * k, base - 9.5 * k, 4.5 * k, s.tree);
+fn tree(p: &Painter, l: &Land, x: f32, base: f32, k: f32) {
+    p.fill(rect(x - 1.0, base - 9.0 * k, 2.0, 9.0 * k), 0.0, l.wood);
+    p.circle(x, base - 12.0 * k, 6.5 * k, l.tree);
+    p.circle(x - 3.5 * k, base - 9.0 * k, 4.5 * k, l.tree);
+    p.circle(x + 3.5 * k, base - 9.5 * k, 4.5 * k, l.tree);
 }
 
 /// A roof with curled tips: wide at the eaves, narrow on top.
@@ -148,52 +372,172 @@ fn roof(p: &Painter, col: Color, x: f32, y: f32, w: f32, h: f32) {
 }
 
 /// The One Pillar Pagoda: a small hall on a single post.
-fn pillar_pagoda(p: &Painter, s: &Skin, x: f32, base: f32) {
-    p.fill(rect(x - 2.5, base - 12.0, 5.0, 12.0), 0.0, s.wood);
-    p.fill(rect(x - 10.0, base - 19.0, 20.0, 8.0), 0.0, s.wood);
-    p.fill(rect(x - 7.0, base - 18.0, 14.0, 6.0), 0.0, s.roof.alpha(0.55));
-    roof(p, s.roof, x, base - 19.0, 26.0, 8.0);
-    roof(p, s.roof, x, base - 25.0, 16.0, 6.0);
-    // The pond with lotus flowers.
+fn pillar_pagoda(p: &Painter, l: &Land, x: f32, base: f32) {
+    p.fill(rect(x - 2.5, base - 12.0, 5.0, 12.0), 0.0, l.wood);
+    p.fill(rect(x - 10.0, base - 19.0, 20.0, 8.0), 0.0, l.wood);
+    p.fill(rect(x - 7.0, base - 18.0, 14.0, 6.0), 0.0, l.roof.alpha(0.55));
+    roof(p, l.roof, x, base - 19.0, 26.0, 8.0);
+    roof(p, l.roof, x, base - 25.0, 16.0, 6.0);
     for dx in [-24.0, 22.0, 30.0] {
         p.circle(x + dx, base - 2.0, 2.5, rgb(0xf08fb0));
     }
 }
 
 /// A tower of stacked storeys, each smaller than the one below.
-fn tower(p: &Painter, s: &Skin, x: f32, base: f32) {
+fn tower(p: &Painter, l: &Land, x: f32, base: f32) {
     let mut y = base;
     for i in 0..4 {
         let w = 16.0 - i as f32 * 3.0;
-        p.fill(rect(x - w / 2.0 + 1.0, y - 7.0, w - 2.0, 7.0), 0.0, s.wood);
-        roof(p, s.roof, x, y - 6.0, w + 4.0, 3.0);
+        p.fill(rect(x - w / 2.0 + 1.0, y - 7.0, w - 2.0, 7.0), 0.0, l.wood);
+        roof(p, l.roof, x, y - 6.0, w + 4.0, 3.0);
         y -= 8.0;
     }
-    p.fill(rect(x - 0.5, y - 5.0, 1.0, 5.0), 0.0, s.wood);
+    p.fill(rect(x - 0.5, y - 5.0, 1.0, 5.0), 0.0, l.wood);
 }
 
 /// A stilt house with a broad roof.
-fn house(p: &Painter, s: &Skin, x: f32, base: f32) {
+fn house(p: &Painter, l: &Land, x: f32, base: f32) {
     for dx in [-8.0, -3.0, 3.0, 8.0] {
-        p.fill(rect(x + dx - 0.7, base - 8.0, 1.4, 8.0), 0.0, s.wood);
+        p.fill(rect(x + dx - 0.7, base - 8.0, 1.4, 8.0), 0.0, l.wood);
     }
-    p.fill(rect(x - 11.0, base - 14.0, 22.0, 6.0), 0.0, s.wood);
-    roof(p, s.roof, x, base - 13.0, 32.0, 14.0);
+    p.fill(rect(x - 11.0, base - 14.0, 22.0, 6.0), 0.0, l.wood);
+    roof(p, l.roof, x, base - 13.0, 32.0, 14.0);
 }
 
 /// Half of a bronze drum: rings around a star, the sun of the Dong Son drum.
-fn drum(p: &Painter, s: &Skin, x: f32, base: f32) {
-    let dark = s.wood;
+fn drum(p: &Painter, l: &Land, x: f32, base: f32) {
+    let dark = l.wood;
     p.circle(x, base, SCENE - 2.0, dark.alpha(0.5));
-    for (r, c) in [(SCENE - 4.0, s.roof), (32.0, dark), (28.0, s.roof), (22.0, dark), (18.0, s.roof), (11.0, dark)] {
+    for (r, c) in [(SCENE - 4.0, l.roof), (32.0, dark), (28.0, l.roof), (22.0, dark), (18.0, l.roof), (11.0, dark)] {
         p.circle(x, base, r, c);
     }
-    // Rays of the star.
     for i in 0..14 {
         let t = (i as f32 + 0.5) / 14.0 * std::f32::consts::PI;
         let (sn, cs) = t.sin_cos();
         let (x0, y0, x1, y1) = (x - cs * 12.0, base - sn * 12.0, x - cs * 17.0, base - sn * 17.0);
-        let ray = vec![(x0 - 1.0, y0), (x1, y1), (x0 + 1.0, y0)];
-        p.contours(&[ray], rect(0.0, 0.0, 0.0, 0.0), s.roof);
+        p.contours(&[vec![(x0 - 1.0, y0), (x1, y1), (x0 + 1.0, y0)]], rect(0.0, 0.0, 0.0, 0.0), l.roof);
     }
+}
+
+/// What stands above the bar in a picture of it: the scene, or what a stage shows when nothing moves. For `--render`.
+pub fn preview(p: &mut Painter, s: &Skin, hour: f32) {
+    match s.stage {
+        None => scene(p, s),
+        Some(Kind::Riverside) => riverside(p, s, hour),
+        Some(Kind::Aquarium) => {
+            tank(p);
+            let a = p.area();
+            for (i, (at, y)) in [(0.12, 8.0), (0.3, 18.0), (0.5, 10.0), (0.7, 20.0), (0.88, 12.0)].into_iter().enumerate() {
+                let col = rgb([0xff9f5a, 0xffd25a, 0xff6f7d, 0x9fe08a, 0x7fc4ff][i]);
+                p.inner(rect(a.w * at, y, 22.0, 12.0), |q| fish(q, col, i % 2 == 1));
+            }
+        }
+        Some(Kind::Speakers) => {}
+    }
+}
+
+// ----- scenes the stage keeps moving ---------------------------------------------------------------------------
+
+/// The colours of the sky at an hour (0..24): the top and the horizon, and how dark it is (0 day, 1 night).
+pub fn sky(hour: f32) -> (Color, Color, f32) {
+    const KEYS: [(f32, u32, u32, f32); 7] = [
+        (0.0, 0x0b1530, 0x1c2a52, 1.0),
+        (5.0, 0x2a3a6a, 0xf2a07a, 0.6),
+        (7.5, 0x7fc4f0, 0xcfe9f7, 0.0),
+        (16.5, 0x6fa8e0, 0xf6d08a, 0.0),
+        (19.0, 0x3b3a7a, 0xf08a5a, 0.5),
+        (21.0, 0x0b1530, 0x1c2a52, 1.0),
+        (24.0, 0x0b1530, 0x1c2a52, 1.0),
+    ];
+    let h = hour.rem_euclid(24.0);
+    let i = KEYS.iter().rposition(|k| k.0 <= h).unwrap_or(0).min(KEYS.len() - 2);
+    let (a, b) = (KEYS[i], KEYS[i + 1]);
+    let t = ((h - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+    (rgb(a.1).mix(rgb(b.1), t), rgb(a.2).mix(rgb(b.2), t), a.3 + (b.3 - a.3) * t)
+}
+
+/// The bank by the river at an hour: a sky that fades into the desktop, the sun or the moon, the bank, lamps when dark.
+pub fn riverside(p: &Painter, s: &Skin, hour: f32) {
+    let (a, Some(l)) = (p.area(), s.land) else { return };
+    let (top, low, night) = sky(hour);
+    p.fill_gradient(a, 0.0, &[(0.0, top.alpha(0.0)), (0.55, top.mix(low, 0.6).alpha(0.35)), (1.0, low.alpha(0.7))], false);
+    // The sun walks from the left to the right between six and eighteen; the moon takes the rest of the day.
+    let day = hour.rem_euclid(24.0);
+    let (at, k, col) = if (6.0..18.0).contains(&day) { ((day - 6.0) / 12.0, 1.0 - night * 0.6, l.sun) } else { ((day + 6.0).rem_euclid(24.0) / 12.0, 0.9, rgb(0xe9eefb)) };
+    let moon = Land { sun: col, ..l };
+    sun(p, &moon, &a, 0.1 + at * 0.8, 10.0 + (at * std::f32::consts::PI).sin() * 14.0, k);
+    bank(p, &a, &l);
+    if night > 0.45 {
+        let mut x = 90.0;
+        while x < a.w {
+            p.fill(rect(x - 0.5, a.h - 14.0, 1.0, 14.0), 0.0, l.wood);
+            for (r, v) in [(9.0, 0.10), (5.5, 0.22), (2.4, 0.95)] {
+                p.circle(x, a.h - 15.0, r, rgb(0xffd98a).alpha(v * night));
+            }
+            x += 170.0;
+        }
+    }
+}
+
+/// The glass of the tank above the bar: water, sand and weed.
+pub fn tank(p: &Painter) {
+    let a = p.area();
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xa6e8ff).alpha(0.10)), (1.0, rgb(0x2fa6d4).alpha(0.38))], false);
+    p.fill(rect(0.0, 0.0, a.w, 1.5), 0.0, Color::WHITE.alpha(0.5));
+    p.fill(rect(0.0, a.h - 4.0, a.w, 4.0), 0.0, rgb(0xd9c28a).alpha(0.85));
+    let mut rng = Rng(0x51ed_270b);
+    let mut x = 30.0;
+    while x < a.w {
+        // A tuft of three blades, leaning a little.
+        for lean in [-4.0, 0.0, 4.0] {
+            let h = rng.between(12.0, 24.0);
+            let tip = lean + rng.between(-2.0, 2.0);
+            let base = a.h - 4.0;
+            let blade = vec![(x - 1.4 + lean * 0.3, base), (x + tip * 0.5 - 1.0, base - h * 0.55), (x + tip, base - h), (x + tip * 0.5 + 1.2, base - h * 0.55), (x + 1.4 + lean * 0.3, base)];
+            p.contours(&[blade], rect(0.0, 0.0, 0.0, 0.0), rgb(0x2e9d5a).alpha(0.8));
+        }
+        x += rng.between(90.0, 170.0);
+    }
+}
+
+/// A fish, looking to the right, or to the left when `flip`; it fills the area of the painter.
+pub fn fish(p: &Painter, col: Color, flip: bool) {
+    let a = p.area();
+    let (w, h) = (a.w, a.h);
+    let fx = |x: f32| if flip { w - x * w / 22.0 } else { x * w / 22.0 };
+    let fy = |y: f32| y * h / 12.0;
+    let body = [(2.0, 6.0), (8.0, 1.5), (15.0, 2.0), (19.0, 6.0), (15.0, 10.0), (8.0, 10.5)].map(|(x, y)| (fx(x), fy(y)));
+    let tail = [(0.0, 2.0), (5.0, 6.0), (0.0, 10.0)].map(|(x, y)| (fx(x), fy(y)));
+    p.contours(&[body.to_vec()], rect(0.0, 0.0, 0.0, 0.0), col);
+    p.contours(&[tail.to_vec()], rect(0.0, 0.0, 0.0, 0.0), col.mix(Color::BLACK, 0.2));
+    p.circle(fx(16.0), fy(5.0), 0.9, Color::BLACK.alpha(0.8));
+}
+
+pub fn boat(p: &Painter) {
+    let a = p.area();
+    let k = a.w / 28.0;
+    let pts = |v: &[(f32, f32)]| v.iter().map(|(x, y)| (x * k, y * k)).collect::<Vec<_>>();
+    p.contours(&[pts(&[(0.0, 8.0), (28.0, 8.0), (23.0, 13.0), (4.0, 13.0)])], rect(0.0, 0.0, 0.0, 0.0), rgb(0x3b2a22));
+    p.contours(&[pts(&[(13.0, 0.0), (13.0, 7.0), (23.0, 7.0)])], rect(0.0, 0.0, 0.0, 0.0), rgb(0xf3e6c8).alpha(0.95));
+    p.fill(rect(12.4 * k, 0.0, 0.8 * k, 8.0 * k), 0.0, rgb(0x3b2a22));
+}
+
+pub fn cloud(p: &Painter, alpha: f32) {
+    let a = p.area();
+    let (w, h) = (a.w, a.h);
+    for (x, y, r) in [(0.22, 0.62, 0.3), (0.45, 0.45, 0.42), (0.68, 0.6, 0.32), (0.85, 0.7, 0.22)] {
+        p.circle(w * x, h * y, h * r, Color::WHITE.alpha(alpha));
+    }
+}
+
+pub fn bubble(p: &Painter) {
+    let a = p.area();
+    p.circle(a.w / 2.0, a.h / 2.0, a.w / 2.0 - 0.5, Color::WHITE.alpha(0.35));
+    p.stroke(rect(0.5, 0.5, a.w - 1.0, a.h - 1.0), a.w / 2.0, 0.8, Color::WHITE.alpha(0.7));
+}
+
+/// A bar of the equaliser, standing on its bottom edge.
+pub fn bar(p: &Painter, col: Color) {
+    let a = p.area();
+    p.fill_gradient(a, a.w / 2.0, &[(0.0, col), (1.0, col.alpha(0.55))], false);
 }

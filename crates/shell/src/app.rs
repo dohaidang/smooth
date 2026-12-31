@@ -908,6 +908,10 @@ impl App {
                 }
                 self.power();
                 self.look_at_keyboard();
+                // The hour moves the light of a scene.
+                for s in &mut self.screens {
+                    s.stage_tick(&self.st);
+                }
                 self.screen_time();
                 self.expire_clips();
                 self.after(Tick::Minute, (60 - self.st.now.rem_euclid(60)) as u64 * 1000 + 20);
@@ -2002,7 +2006,7 @@ impl App {
         };
         let accent = accent.unwrap_or(self.st.accent);
         self.motion = Motion {
-            style: if cfg.look.style == MotionStyle::Calm || self.st.saving() { Style::Calm } else { Style::Springy },
+            style: if cfg.look.style == MotionStyle::Calm || self.st.saving() || cfg.look.preset.spec().motion == smooth_core::themes::Motion::Calm { Style::Calm } else { Style::Springy },
             speed: match cfg.look.speed {
                 MotionSpeed::Relaxed => Speed::Relaxed,
                 MotionSpeed::Normal => Speed::Normal,
@@ -2013,14 +2017,16 @@ impl App {
         let round = cfg.bar.round_icons;
         self.st.colour(dark, accent);
         let dark = self.st.pal.dark;
-        if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark) | (crate::icons::ROUND.swap(round, Relaxed) != round) {
+        // A theme may paint the icons in one colour; a contrast theme of Windows keeps them as they are.
+        let mono = self.st.cfg.look.preset.spec().icons == smooth_core::themes::IconStyle::Mono && self.st.contrast.is_none();
+        if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark) | (crate::icons::ROUND.swap(round, Relaxed) != round) | (crate::icons::MONO.swap(mono, Relaxed) != mono) {
             self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
         }
         self.tray_pictures();
     }
     /// Without transparency in Windows there is nothing to blur, and a contrast theme wants a plain background.
     fn solid(&self) -> bool {
-        !self.st.look.transparency || self.st.contrast.is_some() || self.st.cfg.look.glass == Glass::Solid
+        !self.st.look.transparency || self.st.contrast.is_some() || self.st.cfg.look.glass == Glass::Solid || self.st.cfg.look.preset.solid()
     }
     fn wallpaper_glass(&self) -> bool {
         self.st.cfg.look.glass == Glass::Wallpaper || (self.st.cfg.look.glass == Glass::Live && (!util::live_glass() || self.st.saving()))

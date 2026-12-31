@@ -1,0 +1,306 @@
+//! Dock presets, independent of the Windows renderer and of the light/dark preference.
+use crate::color::{rgb, Color, Palette};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeId {
+    Glass,
+    Clear,
+    Frost,
+    Ink,
+    Halo,
+    Slate,
+    Wood,
+    Tile,
+    Lacquer,
+    Graphite,
+    Filament,
+    Speakers,
+    Riverside,
+    Aquarium,
+    #[default]
+    #[serde(other)]
+    Smooth,
+}
+
+/// What the surface of the dock is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fill {
+    /// Glass as the user chose it under Look → Background: live, the wallpaper or a plain colour.
+    Glass,
+    /// Always a plain colour, whatever Windows or the user says about transparency.
+    Solid,
+}
+
+/// How far the user can still change the colours while the theme is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tuning {
+    /// Light or dark, tint, accent colour and the colour from the album cover.
+    Full,
+    /// Only light or dark.
+    Mode,
+    /// Nothing: the theme has its own colours.
+    Fixed,
+}
+
+/// How the icons of apps are drawn. The icon an app has, or the one the user chose, is always what is drawn:
+/// a style only changes how it is painted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconStyle {
+    Original,
+    /// In shades of one colour.
+    Mono,
+}
+
+/// How much moves, on top of what Windows and the settings already say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    /// As the settings say.
+    Inherit,
+    /// The calm springs, whatever the settings say.
+    Calm,
+}
+
+/// What the pointer does to the dock beyond the hover of single buttons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pointer {
+    Nothing,
+    /// A soft light under the pointer.
+    Light,
+    /// The scene on the dock answers to it.
+    Stage,
+}
+
+/// Everything that makes a theme what it is. Colours are made by `ThemeId::palette`; the rest is here as data, so that
+/// a new theme is one more line and the dock asks the theme instead of knowing it by name.
+pub struct ThemeSpec {
+    pub id: ThemeId,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub group: &'static str,
+    pub fill: Fill,
+    /// How round the corners are compared with the setting for them.
+    pub radius: f32,
+    pub icons: IconStyle,
+    pub motion: Motion,
+    pub pointer: Pointer,
+    pub tuning: Tuning,
+    /// The name of what is painted on the strip of the bar, and perhaps a scene on it; the shell knows how.
+    pub art: Option<&'static str>,
+}
+
+const BASE: ThemeSpec = ThemeSpec {
+    id: ThemeId::Smooth,
+    name: "",
+    description: "",
+    group: "",
+    fill: Fill::Glass,
+    radius: 1.0,
+    icons: IconStyle::Original,
+    motion: Motion::Inherit,
+    pointer: Pointer::Nothing,
+    tuning: Tuning::Fixed,
+    art: None,
+};
+
+const SIMPLE: &str = "Simple backgrounds";
+const MATERIALS: &str = "Materials";
+const SCENES: &str = "Scenes";
+
+/// The first one is what an unknown theme falls back to.
+pub const THEMES: &[ThemeSpec] = &[
+    ThemeSpec { id: ThemeId::Smooth, name: "Smooth", description: "Your current glass and colour settings", group: "Original", tuning: Tuning::Full, ..BASE },
+    ThemeSpec { id: ThemeId::Glass, name: "Glass", description: "Soft glass that follows the light and dark setting", group: SIMPLE, tuning: Tuning::Mode, ..BASE },
+    ThemeSpec { id: ThemeId::Clear, name: "Clear glass", description: "A transparent dark surface with a fine bright rim", group: SIMPLE, ..BASE },
+    ThemeSpec { id: ThemeId::Frost, name: "Frost", description: "Milky white glass with cool blue accents", group: SIMPLE, ..BASE },
+    ThemeSpec { id: ThemeId::Ink, name: "Ink", description: "An opaque charcoal surface with warm accents", group: SIMPLE, fill: Fill::Solid, radius: 0.72, ..BASE },
+    ThemeSpec { id: ThemeId::Halo, name: "Halo", description: "Warm light follows the pointer across the dark dock", group: SIMPLE, radius: 1.1, pointer: Pointer::Light, ..BASE },
+    ThemeSpec { id: ThemeId::Slate, name: "Slate", description: "Cool stone plates with fine cracks", group: MATERIALS, fill: Fill::Solid, radius: 0.6, art: Some("slate"), ..BASE },
+    ThemeSpec { id: ThemeId::Wood, name: "Wood tray", description: "Warm planks with the grain of oak", group: MATERIALS, fill: Fill::Solid, radius: 0.8, art: Some("wood"), ..BASE },
+    ThemeSpec { id: ThemeId::Tile, name: "Encaustic tile", description: "Cream and teal tiles in a repeating pattern", group: MATERIALS, fill: Fill::Solid, radius: 0.5, art: Some("tile"), ..BASE },
+    ThemeSpec { id: ThemeId::Lacquer, name: "Lacquer", description: "Deep red lacquer with a gold line", group: MATERIALS, fill: Fill::Solid, radius: 1.0, art: Some("lacquer"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::Graphite,
+        name: "Graphite",
+        description: "Pencil shading, with icons in grey",
+        group: MATERIALS,
+        fill: Fill::Solid,
+        radius: 0.7,
+        icons: IconStyle::Mono,
+        art: Some("graphite"),
+        ..BASE
+    },
+    ThemeSpec { id: ThemeId::Filament, name: "Filament", description: "A glowing wire in a dark glass", group: MATERIALS, fill: Fill::Solid, radius: 1.0, art: Some("filament"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::Speakers,
+        name: "Sound system",
+        description: "A speaker grille that comes alive with the music",
+        group: MATERIALS,
+        fill: Fill::Solid,
+        radius: 0.8,
+        art: Some("speakers"),
+        ..BASE
+    },
+    ThemeSpec { id: ThemeId::Riverside, name: "Riverside", description: "A river bank whose light follows the hour", group: SCENES, fill: Fill::Solid, radius: 1.0, art: Some("riverside"), ..BASE },
+    ThemeSpec {
+        id: ThemeId::Aquarium,
+        name: "Aquarium",
+        description: "Fish that keep away from the pointer",
+        group: SCENES,
+        fill: Fill::Solid,
+        radius: 1.0,
+        pointer: Pointer::Stage,
+        art: Some("aquarium"),
+        ..BASE
+    },
+];
+
+impl ThemeId {
+    pub fn spec(self) -> &'static ThemeSpec {
+        THEMES.iter().find(|t| t.id == self).unwrap_or(&THEMES[0])
+    }
+
+    pub fn solid(self) -> bool {
+        self.spec().fill == Fill::Solid
+    }
+
+    pub fn reactive(self) -> bool {
+        self.spec().pointer == Pointer::Light
+    }
+
+    pub fn radius_scale(self) -> f32 {
+        self.spec().radius
+    }
+
+    pub fn palette(self, dark: bool, accent: Color, tint: f32) -> Palette {
+        let (dark, accent, tint) = match self {
+            Self::Smooth => return Palette::new(dark, accent, tint),
+            Self::Glass => (dark, accent, 0.48),
+            Self::Clear => (true, rgb(0xBDE9FF), 0.3),
+            Self::Frost => (false, rgb(0x2F7F97), 0.78),
+            Self::Ink => (true, rgb(0xFF917A), 0.95),
+            Self::Halo => (true, rgb(0xFFDF9A), 0.8),
+            Self::Slate => (true, rgb(0x9FD3C7), 0.95),
+            Self::Wood => (true, rgb(0xF2C48D), 0.95),
+            Self::Tile => (false, rgb(0x1F6F8B), 0.95),
+            Self::Lacquer => (true, rgb(0xFFD36B), 0.95),
+            Self::Graphite => (true, rgb(0xDADADA), 0.95),
+            Self::Filament => (true, rgb(0xFFB347), 0.95),
+            Self::Speakers => (true, rgb(0x7CE0A3), 0.95),
+            Self::Riverside => (true, rgb(0xFFD27A), 0.95),
+            Self::Aquarium => (true, rgb(0x8BE3FF), 0.95),
+        };
+        let mut p = Palette::new(dark, accent, tint);
+        match self {
+            Self::Clear => {
+                p.tint = (rgb(0x101820).alpha(0.32), rgb(0x0A1018).alpha(0.42));
+                p.rim = (Color::WHITE.alpha(0.38), Color::WHITE.alpha(0.16));
+            }
+            Self::Frost => {
+                p.tint = (rgb(0xF4FAFC).alpha(0.9), rgb(0xDDEBF0).alpha(0.94));
+                p.solid = rgb(0xEEF3F5);
+            }
+            Self::Ink => {
+                p.solid = rgb(0x101114);
+                p.tint = (p.solid, p.solid);
+                p.rim = (Color::WHITE.alpha(0.08), Color::WHITE.alpha(0.04));
+            }
+            Self::Halo => {
+                p.solid = rgb(0x17150F);
+                p.tint = (p.solid.alpha(0.88), rgb(0x100F0B).alpha(0.94));
+                p.rim = (accent.alpha(0.24), accent.alpha(0.08));
+                p.glow = accent.alpha(0.09);
+            }
+            // Painted bodies: the colour here is the middle of what the shell paints, so that the text on it can be checked.
+            Self::Slate | Self::Wood | Self::Tile | Self::Lacquer | Self::Graphite | Self::Filament | Self::Speakers | Self::Riverside | Self::Aquarium => {
+                p.solid = self.body();
+                p.tint = (p.solid, p.solid);
+                p.rim = (Color::WHITE.alpha(0.14), Color::WHITE.alpha(0.05));
+            }
+            _ => {}
+        }
+        p
+    }
+
+    /// The middle colour of a painted body, which the palette must be readable on.
+    fn body(self) -> Color {
+        rgb(match self {
+            Self::Slate => 0x30363B,
+            Self::Wood => 0x5E3B21,
+            Self::Tile => 0xE9DCC2,
+            Self::Lacquer => 0x6A1216,
+            Self::Graphite => 0x38393D,
+            Self::Filament => 0x19120D,
+            Self::Speakers => 0x232427,
+            Self::Riverside => 0x265D68,
+            Self::Aquarium => 0x17608A,
+            _ => 0x202020,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{Config, Theme};
+
+    #[test]
+    fn old_and_unknown_presets_keep_user_settings() {
+        for preset in ["", "preset = 'future-theme'"] {
+            let c = Config::parse(&format!("[look]\ntheme = 'light'\ntint = 0.7\n{preset}"));
+            assert_eq!(c.look.preset, ThemeId::Smooth);
+            assert_eq!(c.look.theme, Theme::Light);
+            assert_eq!(c.look.tint, 0.7);
+        }
+    }
+
+    #[test]
+    fn a_preset_of_the_wrong_kind_keeps_the_rest() {
+        for preset in ["preset = 5", "preset = true", "preset = ['halo']"] {
+            let c = Config::parse(&format!("[look]\ntheme = 'light'\ntint = 0.7\n{preset}"));
+            assert_eq!((c.look.preset, c.look.theme, c.look.tint), (ThemeId::Smooth, Theme::Light, 0.7), "{preset}");
+        }
+    }
+
+    #[test]
+    fn every_theme_is_listed_once_and_described() {
+        // A theme that is not in the list would be shown as Smooth, so each one is named here.
+        use ThemeId::*;
+        let all = [Smooth, Glass, Clear, Frost, Ink, Halo, Slate, Wood, Tile, Lacquer, Graphite, Filament, Speakers, Riverside, Aquarium];
+        assert_eq!(THEMES.len(), all.len());
+        assert_eq!(THEMES[0].id, ThemeId::Smooth, "the first one is the fallback");
+        for id in all {
+            assert_eq!(THEMES.iter().filter(|t| t.id == id).count(), 1, "{id:?}");
+            let t = id.spec();
+            assert_eq!(t.id, id);
+            assert!(!t.name.is_empty() && !t.description.is_empty() && !t.group.is_empty(), "{id:?}");
+            assert!((0.5..=1.5).contains(&t.radius), "{id:?}");
+        }
+        // Only the one that has its own colours for nothing but itself is the original, and it may be tuned in full.
+        assert_eq!(THEMES.iter().filter(|t| t.tuning == Tuning::Full).map(|t| t.id).collect::<Vec<_>>(), [ThemeId::Smooth]);
+    }
+
+    #[test]
+    fn the_questions_of_the_dock_are_answered_by_the_data() {
+        assert!(ThemeId::Ink.solid() && !ThemeId::Glass.solid());
+        assert!(ThemeId::Halo.reactive() && !ThemeId::Clear.reactive());
+        assert_eq!((ThemeId::Smooth.radius_scale(), ThemeId::Ink.radius_scale(), ThemeId::Halo.radius_scale()), (1.0, 0.72, 1.1));
+    }
+
+    #[test]
+    fn presets_round_trip_and_have_readable_solid_fallbacks() {
+        for theme in THEMES {
+            let mut c = Config::default();
+            c.look.preset = theme.id;
+            assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).look.preset, theme.id);
+            for dark in [false, true] {
+                let p = theme.id.palette(dark, rgb(0x70BFFF), 0.62);
+                assert!(p.text.contrast(p.solid) >= 4.5, "{}", theme.name);
+                assert!(p.accent.contrast(p.on_accent) >= 4.5, "{}", theme.name);
+            }
+        }
+        let p = ThemeId::Ink.palette(false, Color::WHITE, 0.3);
+        assert_eq!(p.tint, (p.solid, p.solid));
+    }
+}

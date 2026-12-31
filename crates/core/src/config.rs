@@ -447,6 +447,7 @@ pub struct Switcher {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    pub preset: crate::themes::ThemeId,
     pub theme: Theme,
     pub glass: Glass,
     /// 0.3 (clear) – 0.95 (nearly solid).
@@ -1111,6 +1112,7 @@ impl Default for General {
 impl Default for Look {
     fn default() -> Self {
         Self {
+            preset: crate::themes::ThemeId::Smooth,
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,

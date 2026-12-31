@@ -107,6 +107,8 @@ pub struct Glass {
     rim: ShapeVisual,
     /// Clipped to the shape; its origin is the overlay's origin.
     pub content: ContainerVisual,
+    body: ContainerVisual,
+    halo: RefCell<Option<SpriteVisual>>,
     /// Not clipped; its origin is the overlay's origin too.
     pub above: ContainerVisual,
     anchor: Cell<(f32, f32)>,
@@ -188,6 +190,8 @@ impl Glass {
             shadow,
             rim,
             content,
+            body,
+            halo: RefCell::new(None),
             above,
             anchor: Cell::new((0.0, 0.0)),
             values: RefCell::new([Animated::new(0.0); 5]),
@@ -218,6 +222,7 @@ impl Glass {
     }
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
+        self.pointer_light(None, p.accent, 1.0)?;
         let c = &self.gfx.compositor;
         match &s.backdrop {
             Backdrop::Live => {
@@ -277,6 +282,33 @@ impl Glass {
         let (r, (dx, dy)) = (s.shadow_reach, s.shadow_drop);
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {}, g.py - g.h * g.ay - {}, 0)", r - dx, r - dy)))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+    }
+
+    /// An event-driven light under the content, clipped to the animated glass shape.
+    /// Coordinates are in physical pixels of the overlay, for horizontal and vertical docks alike.
+    pub fn pointer_light(&self, at: Option<(f32, f32)>, color: Color, scale: f32) -> Result<()> {
+        let mut light = self.halo.borrow_mut();
+        let Some((x, y)) = at else {
+            if let Some(v) = light.as_ref() {
+                v.SetIsVisible(false)?;
+            }
+            return Ok(());
+        };
+        let c = &self.gfx.compositor;
+        if light.is_none() {
+            let v = c.CreateSpriteVisual()?;
+            let brush = c.CreateRadialGradientBrush()?;
+            brush.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(color.alpha(0.22)))?)?;
+            brush.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(color.alpha(0.0)))?)?;
+            v.SetBrush(&brush)?;
+            self.body.Children()?.InsertBelow(&v, &self.content)?;
+            *light = Some(v);
+        }
+        let v = light.as_ref().unwrap();
+        let radius = 100.0 * scale;
+        v.SetSize(Vector2 { X: radius * 2.0, Y: radius * 2.0 })?;
+        v.SetOffset(Vector3 { X: x - radius, Y: y - radius, Z: 0.0 })?;
+        v.SetIsVisible(true)
     }
 
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {

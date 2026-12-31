@@ -15,6 +15,7 @@ mod pick;
 mod render;
 mod search;
 mod skin;
+mod stage;
 mod start;
 mod state;
 mod surface;

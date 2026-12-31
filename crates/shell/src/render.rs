@@ -61,6 +61,10 @@ pub fn run(args: &[String]) -> Result<()> {
                 None => eprintln!("no such setting: {change}"),
             }
         }
+        // `hour=18` shows the light of a scene at that hour.
+        if let Some(h) = args.iter().find_map(|a| a.strip_prefix("hour=")).and_then(|h| h.parse::<i64>().ok()) {
+            st.now = st.now.div_euclid(86_400) * 86_400 + h * 3600;
+        }
         if has("contrast") {
             // Two that come with Windows: Desert and Night sky.
             let [window, text, highlight, highlight_text, link] =
@@ -878,7 +882,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
     let mut ctx = Ctx { apps: 10, monitor: 1, w: screen.0, h: screen.1 };
     let edge = st.cfg.bar.edge;
     let (mut all, mut beside) = (vec![], None);
-    let skin = if matches!(edge, Edge::Bottom) && st.contrast.is_none() { crate::skin::named(&st.cfg.bar.skin) } else { None };
+    let skin = if matches!(edge, Edge::Bottom) && st.contrast.is_none() { crate::skin::named(st.cfg.look.preset.spec().art.unwrap_or(&st.cfg.bar.skin)) } else { None };
     let (w, h) = match list.first() {
         None => {
             let panel = open.map(|w| Panel { what: w.clone(), monitor: ctx.monitor, from: source(st, sh, ctx, w) });
@@ -911,7 +915,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
                         p.unclip();
                         let top = rect(r.x, r.y - crate::skin::SCENE + 1.0, r.w, crate::skin::SCENE);
                         p.clip(top);
-                        p.inner(top, |q| crate::skin::scene(q, sk));
+                        p.inner(top, |q| crate::skin::preview(q, sk, smooth_core::date::minutes(st.now) as f32 / 60.0));
                         p.unclip();
                     }
                 }

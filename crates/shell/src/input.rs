@@ -394,6 +394,11 @@ impl App {
 
     /// The pointer is at a point of screen `n`, or has left it.
     pub fn point(&mut self, n: usize, at: Option<(f32, f32)>) {
+        let light = self.st.cfg.look.preset.reactive() && self.st.contrast.is_none() && self.st.moves() && !self.st.saving();
+        for (index, screen) in self.screens.iter().enumerate() {
+            screen.pointer_light(if light && index == n { at } else { None }, self.st.pal.accent);
+            screen.stage_pointer(at.filter(|_| index == n));
+        }
         let win = self.screens[n].input;
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).filter(|(s, _)| self.modal_allows(*s)).map(|(s, p)| (win, s, p));
         self.pointer = at.map(|(x, y)| (win, x, y));

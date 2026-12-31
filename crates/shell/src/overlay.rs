@@ -1,6 +1,7 @@
 //! One screen: its two windows, the islands and whatever is open above them.
 use crate::clips::Flight;
 use crate::layout;
+use crate::stage::Stage;
 use crate::state::*;
 use crate::surface::{px, Cx, Place, Surface};
 use crate::ui::{Ctx, Spot};
@@ -37,12 +38,13 @@ fn buttons(edge: Edge, scale: f32, whole: i32) -> i32 {
     ((if edge.upright() { BUTTONS_HIGH } else { BUTTONS } * scale).round() as i32).min(whole)
 }
 
-/// The two pictures of a skin on the band: the body under the islands and the scene standing on it.
+/// What a skin has put on the band: the body under the islands, a still scene standing on it, or a stage that moves.
 /// `key` is what they were painted for: the name, the place of the band and its scale.
 struct Dressed {
     key: (String, [i32; 4], u32),
     body: Layer,
-    scene: Layer,
+    scene: Option<Layer>,
+    stage: Option<Stage>,
 }
 
 /// Something open on a screen.
@@ -504,43 +506,84 @@ impl Overlay {
             };
         wanted && self.side == Side::Here
     }
-    /// The skin that is chosen, where there can be one: on a bottom edge, and not in a contrast theme.
-    fn skin_of(&self, st: &State) -> Option<crate::skin::Skin> {
-        if st.cfg.bar.skin.is_empty() || !matches!(self.edge, Edge::Bottom) || st.contrast.is_some() {
+    /// The skin that is chosen, where there can be one: on a bottom edge, and not in a contrast theme. What the theme
+    /// paints comes first; without one it is the skin that was chosen by itself.
+    fn skin_of(&self, st: &State) -> Option<(String, crate::skin::Skin)> {
+        if !matches!(self.edge, Edge::Bottom) || st.contrast.is_some() {
             return None;
         }
-        crate::skin::named(&st.cfg.bar.skin)
+        let name = st.cfg.look.preset.spec().art.map_or_else(|| st.cfg.bar.skin.clone(), String::from);
+        crate::skin::named(&name).map(|s| (name, s))
     }
-    /// Paint the skin on the band, or take it off. Only when something about it has changed.
+    /// Whether what moves on a stage may move: not while power is saved, not with animations off, not out of sight.
+    fn alive(&self, st: &State) -> bool {
+        st.moves() && !st.saving() && self.side == Side::Here && !self.kept_off
+    }
+    /// Paint the skin on the band, or take it off. Only when something about it has changed; what the stage is fed with
+    /// (the hour, whether music plays, whether it may move) it is told every time.
     fn dress(&mut self, st: &State) -> Result<()> {
         let Some(band) = &self.band else { return Ok(()) };
-        let Some(skin) = self.skin_of(st) else {
+        let Some((name, skin)) = self.skin_of(st) else {
             if let Some(d) = self.skin.take() {
                 band.content.Children()?.Remove(&d.body.visual)?;
-                band.above.Children()?.Remove(&d.scene.visual)?;
+                d.scene.iter().try_for_each(|s| band.above.Children()?.Remove(&s.visual))?;
+                d.stage.iter().try_for_each(|s| s.unmount(&band.above))?;
             }
             return Ok(());
         };
         let r = self.band_place(st, 4.0);
-        let key = (st.cfg.bar.skin.clone(), [r.x as i32, r.y as i32, r.w as i32, r.h as i32], self.scale.to_bits());
-        if self.skin.as_ref().is_some_and(|d| d.key == key && !d.body.stale() && !d.scene.stale()) {
-            return Ok(());
+        let hour = smooth_core::date::minutes(st.now) as f32 / 60.0;
+        let key = (name, [r.x as i32, r.y as i32, r.w as i32, r.h as i32], self.scale.to_bits());
+        let fresh = self.skin.as_ref().is_some_and(|d| d.key == key && !d.body.stale() && !d.scene.as_ref().is_some_and(Layer::stale) && !d.stage.as_ref().is_some_and(Stage::stale));
+        if !fresh {
+            if let Some(d) = self.skin.take() {
+                band.content.Children()?.Remove(&d.body.visual)?;
+                d.scene.iter().try_for_each(|s| band.above.Children()?.Remove(&s.visual))?;
+                d.stage.iter().try_for_each(|s| s.unmount(&band.above))?;
+            }
+            let body = self.gfx.layer()?;
+            let (w, h) = (r.w / self.scale, r.h / self.scale);
+            body.paint(w, h, self.scale, |p| crate::skin::body(p, &skin))?;
+            body.visual.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+            band.content.Children()?.InsertAtTop(&body.visual)?;
+            let scene = if skin.has_scene() {
+                let scene = self.gfx.layer()?;
+                scene.paint(w, crate::skin::SCENE, self.scale, |p| crate::skin::scene(p, &skin))?;
+                // A pixel lower than it is high, so that no line of the desktop shows between the two.
+                scene.visual.SetOffset(Vector3 { X: r.x, Y: r.y - (crate::skin::SCENE * self.scale).round() + 1.0, Z: 0.0 })?;
+                band.above.Children()?.InsertAtTop(&scene.visual)?;
+                Some(scene)
+            } else {
+                None
+            };
+            let stage = match skin.stage {
+                Some(_) => {
+                    let stage = Stage::new(&self.gfx, skin, r, self.scale, hour, st.pal.accent)?;
+                    stage.mount(&band.above)?;
+                    Some(stage)
+                }
+                None => None,
+            };
+            self.skin = Some(Dressed { key, body, scene, stage });
         }
-        if let Some(d) = self.skin.take() {
-            band.content.Children()?.Remove(&d.body.visual)?;
-            band.above.Children()?.Remove(&d.scene.visual)?;
+        if let Some(stage) = self.skin.as_ref().and_then(|d| d.stage.as_ref()) {
+            stage.set_hour(hour)?;
+            stage.set_alive(self.alive(st))?;
+            stage.set_playing(st.music().is_some_and(|t| t.playing))?;
         }
-        let (body, scene) = (self.gfx.layer()?, self.gfx.layer()?);
-        let (w, h) = (r.w / self.scale, r.h / self.scale);
-        body.paint(w, h, self.scale, |p| crate::skin::body(p, &skin))?;
-        scene.paint(w, crate::skin::SCENE, self.scale, |p| crate::skin::scene(p, &skin))?;
-        body.visual.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
-        // A pixel lower than it is high, so that no line of the desktop shows between the two.
-        scene.visual.SetOffset(Vector3 { X: r.x, Y: r.y - (crate::skin::SCENE * self.scale).round() + 1.0, Z: 0.0 })?;
-        band.content.Children()?.InsertAtTop(&body.visual)?;
-        band.above.Children()?.InsertAtTop(&scene.visual)?;
-        self.skin = Some(Dressed { key, body, scene });
         Ok(())
+    }
+    /// What a stage is fed with changes with the time: look at it again.
+    pub fn stage_tick(&mut self, st: &State) {
+        if self.skin.as_ref().is_some_and(|d| d.stage.is_some()) {
+            let _ = self.dress(st);
+        }
+    }
+    /// The pointer is at a point of this screen, in units of the interface, or has left it.
+    pub fn stage_pointer(&self, at: Option<(f32, f32)>) {
+        if let Some(stage) = self.skin.as_ref().and_then(|d| d.stage.as_ref()) {
+            let _ = stage.pointer(at.map(|(x, y)| (x * self.scale, y * self.scale)));
+        }
     }
     /// All that is kept free for the bar, in pixels: exactly as deep as `reserve` has it, or a line of the desktop would show.
     /// `over`: so much larger on all sides but the one towards the windows.
@@ -1375,6 +1418,17 @@ impl Overlay {
         let r = self.edge.place(self.whole_screen(), Seat { at: at * self.scale, ..Default::default() });
         let _ = self.touch.at(r.x, r.y, time);
     }
+    /// Follow the pointer on all dock surfaces, including the full-width backing.
+    pub fn pointer_light(&self, at: Option<(f32, f32)>, color: smooth_core::color::Color) {
+        let at = at.map(|(x, y)| (x * self.scale, y * self.scale));
+        if let Some(band) = &self.band {
+            let _ = band.pointer_light(at, color, self.scale);
+        }
+        for (_, surface) in &self.bar {
+            let _ = surface.glass.pointer_light(at, color, self.scale);
+        }
+    }
+
     /// An island rises to meet the pointer.
     pub fn lift(&self, i: Island, up: bool, motion: Motion) {
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };

@@ -243,7 +243,9 @@ pub fn radius(st: &State, what: &What, (w, h): (f32, f32)) -> f32 {
         What::Widget(_) | What::Weather | What::Calendar | What::Windows(_) | What::Note => 24.0,
         _ => 28.0,
     };
-    round * st.cfg.look.corners / 100.0
+    // A contrast theme of Windows keeps the shapes it has; a preset only changes the look of the normal one.
+    let preset = if st.contrast.is_some() { 1.0 } else { st.cfg.look.preset.radius_scale() };
+    round * st.cfg.look.corners / 100.0 * preset
 }
 
 pub fn draw(ui: &mut Ui, w: &What) {

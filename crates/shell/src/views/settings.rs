@@ -348,6 +348,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.settings",
         ],
         Page::Look => &[
+            "look.preset",
             "look.theme",
             "look.glass",
             "look.tint",
@@ -567,14 +568,46 @@ fn stand_ins(l: &mut List) {
 fn look(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
+    let tuning = cfg.look.preset.spec().tuning;
+    let custom = tuning == smooth_core::themes::Tuning::Full;
+    let adaptive = tuning != smooth_core::themes::Tuning::Fixed;
+    l.section(tr("Dock themes"));
+    if st.contrast.is_none() {
+        for theme in smooth_core::themes::THEMES {
+            let id = theme.id;
+            let name = tr(theme.name);
+            let Some(r) = l.card(name, tr(theme.description), 120.0) else { continue };
+            let on = cfg.look.preset == id;
+            let spot = l.ui.spot(r, name, ROW_RADIUS, Act::Set(Rc::new(move |c| c.look.preset = id)));
+            spot.role = Role::Radio(on);
+            spot.detail = format!("{}: {}", tr(theme.group), tr(theme.description));
+            let p = id.palette(st.pal.dark, st.pal.accent, cfg.look.tint);
+            let q = rect(r.right() - 124.0, r.y + 10.0, 108.0, r.h - 20.0);
+            // A small dock preview, drawn from the same palette as the real surface.
+            let radius = 9.0 * id.radius_scale();
+            l.ui.p.fill_gradient(q, radius, &[(0.0, smooth_core::color::Color::parse("#517C98").unwrap()), (1.0, smooth_core::color::Color::parse("#B99C86").unwrap())], true);
+            l.ui.p.fill_gradient(q, radius, &[(0.0, p.tint.0), (1.0, p.tint.1)], false);
+            l.ui.p.stroke(q, radius, 1.0, p.rim.0);
+            for i in 0..4 {
+                l.ui.p.fill(rect(q.x + 10.0 + i as f32 * 23.0, q.cy() - 8.0, 16.0, 16.0), 4.0, if i == 1 { p.accent } else { p.text.alpha(0.5) });
+            }
+            if on {
+                l.ui.p.icon(g::CHECK, rect(q.right() - 18.0, q.y - 5.0, 20.0, 20.0), 12.0, p.accent);
+            }
+        }
+    }
     l.section(tr("Glass"));
     // What would change nothing is not there, and the reason is.
     let own = st.contrast.is_none();
     if !own {
         l.note(tr("A contrast theme is switched on in Windows, so its colours are used here too."));
     } else {
-        l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
-        if st.look.transparency {
+        if adaptive {
+            l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
+        } else {
+            l.note(tr("Preset colours are active. Choose Smooth to customise them."));
+        }
+        if st.look.transparency && !cfg.look.preset.solid() {
             l.pick(
                 tr("Background"),
                 tr("Live blurs what is behind; wallpaper costs less"),
@@ -583,10 +616,10 @@ fn look(l: &mut List) {
             if cfg.look.glass == Glass::Live && st.saving() {
                 l.note(tr("Power is being saved, so the glass is made from the wallpaper for now."));
             }
-        } else {
+        } else if !st.look.transparency {
             l.note(tr("Transparency effects are switched off in Windows, so the glass is solid."));
         }
-        if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
+        if let Some(q) = custom.then(|| l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0)).flatten() {
             let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
             l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
         }
@@ -601,7 +634,7 @@ fn look(l: &mut List) {
         tr("Calmer, with the wallpaper as glass"),
         picks!(cfg.look.saving, look.saving; tr("Like Windows") => Saving::Windows, tr("Always") => Saving::Always, tr("Never") => Saving::Never),
     );
-    if own {
+    if own && adaptive {
         accent(l);
         l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
     }

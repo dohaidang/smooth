@@ -12,6 +12,19 @@ pub static LIGHT: AtomicBool = AtomicBool::new(false);
 /// Do full squares get round corners?
 pub static ROUND: AtomicBool = AtomicBool::new(false);
 
+/// Are they drawn in shades of grey? Whatever icon an app has, or the user chose, only its colours go.
+pub static MONO: AtomicBool = AtomicBool::new(false);
+
+/// The same picture in shades of grey. Pixels are premultiplied, so a grey that is the weighted mean of the three stays
+/// within the alpha.
+fn grey(mut p: Pixels) -> Pixels {
+    for px in p.bgra.as_chunks_mut::<4>().0 {
+        let l = (px[0] as u32 * 114 + px[1] as u32 * 587 + px[2] as u32 * 299) / 1000;
+        px[..3].fill(l as u8);
+    }
+    p
+}
+
 /// Pictures that came with notifications.
 pub const FACE: &str = "face:";
 
@@ -38,7 +51,14 @@ pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
     if key.starts_with("tray:") || key.is_empty() {
         return None;
     }
-    let round = |p| if ROUND.load(Relaxed) { image::round_off(p) } else { p };
+    let round = |p| {
+        let p = if ROUND.load(Relaxed) { image::round_off(p) } else { p };
+        if MONO.load(Relaxed) {
+            grey(p)
+        } else {
+            p
+        }
+    };
     let ext = std::path::Path::new(key).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     // An icon chosen by the user.
     if key.contains(":\\") && ["png", "jpg", "jpeg", "ico", "webp", "bmp"].contains(&ext.as_str()) {
