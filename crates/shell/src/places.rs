@@ -462,6 +462,148 @@ fn space(p: &Painter) {
     p.circle(fx + 2.8, base - 7.3, 1.0, rgb(0xffdd00));
 }
 
+/// A tapering leaf or frond, a triangle from a stem point to a tip, with a paler midrib.
+fn frond(p: &Painter, x: f32, y: f32, ex: f32, ey: f32, wdt: f32, col: Color) {
+    let (dx, dy) = (ex - x, ey - y);
+    let len = dx.hypot(dy).max(0.001);
+    let (nx, ny) = (-dy / len * wdt, dx / len * wdt);
+    poly(p, &[(x + nx, y + ny), (ex, ey), (x - nx, y - ny)], col);
+    poly(p, &[(x + nx * 0.4, y + ny * 0.4), (ex, ey), (x - nx * 0.4, y - ny * 0.4)], col.mix(Color::WHITE, 0.18));
+}
+
+/// A tree fern: a slim trunk and a crown of arching fronds, drooping at the tips.
+fn treefern(p: &Painter, x: f32, base: f32, h: f32, dark: Color, light: Color) {
+    p.fill(rect(x - 0.8, base - h * 0.55, 1.6, h * 0.55), 0.0, rgb(0x4a3624));
+    p.fill(rect(x - 0.8, base - h * 0.55, 0.6, h * 0.55), 0.0, rgb(0x6a4e32));
+    let cy = base - h * 0.55;
+    for k in -4..=4 {
+        let s = k as f32 / 4.0;
+        let fl = h * 0.52 * (1.0 - 0.18 * s.abs());
+        let (ex, ey) = (x + s * fl * 1.05, cy - fl * (0.75 - 0.5 * s.abs()) + s.abs() * 2.0);
+        frond(p, x, cy, ex, ey, 1.6, dark.mix(light, 0.4 + 0.3 * (1.0 - s.abs())));
+    }
+}
+
+/// A cycad: a short fat trunk and a low fan of stiff fronds.
+fn cycad(p: &Painter, x: f32, base: f32, h: f32, col: Color) {
+    p.fill(rect(x - 1.4, base - h * 0.3, 2.8, h * 0.3), 0.0, rgb(0x5a4026));
+    let cy = base - h * 0.3;
+    for k in -4..=4 {
+        let s = k as f32 / 4.0;
+        frond(p, x, cy, x + s * h * 0.6, cy - h * 0.66 * (1.0 - 0.5 * s.abs()), 1.3, col.mix(Color::WHITE, 0.1 * (1.0 - s.abs())));
+    }
+}
+
+/// A volcano: a dark cone with a sunlit and a shadowed face, a glowing crater, and — when it erupts — a lava flow, an ash plume that
+/// rises and widens, and a few embers.
+fn volcano(p: &Painter, rng: &mut Rng, x: f32, base: f32, w: f32, h: f32, erupting: bool) {
+    poly(p, &[(x - w, base), (x - w * 0.16, base - h), (x + w * 0.16, base - h), (x + w, base)], rgb(0x352a22));
+    poly(p, &[(x - w, base), (x - w * 0.16, base - h), (x - w * 0.04, base - h), (x - w * 0.42, base)], rgb(0x463628));
+    poly(p, &[(x + w * 0.42, base), (x + w * 0.04, base - h), (x + w * 0.16, base - h), (x + w, base)], rgb(0x241b15));
+    p.circle(x, base - h, w * 0.2, rgb(0xff6a2a).alpha(0.4));
+    p.fill(rect(x - w * 0.16, base - h - 0.4, w * 0.32, 1.4), 0.0, rgb(0xffa02a));
+    if erupting {
+        // Lava creeping down the near face.
+        let (mut lx, mut ly) = (x + w * 0.06, base - h + 1.0);
+        while ly < base - 1.0 {
+            let nx = lx + rng.between(1.0, 3.0);
+            let ny = (ly + rng.between(2.0, 4.0)).min(base);
+            poly(p, &[(lx - 0.8, ly), (lx + 0.8, ly), (nx + 0.8, ny), (nx - 0.8, ny)], rgb(0xff7a1a).alpha(0.9));
+            poly(p, &[(lx - 0.3, ly), (lx + 0.3, ly), (nx + 0.3, ny), (nx - 0.3, ny)], rgb(0xffe06a));
+            (lx, ly) = (nx, ny);
+        }
+        // The ash plume: circles rising and widening, warm at the base and grey above.
+        for k in 0..8 {
+            let kf = k as f32;
+            let yy = base - h - 2.0 - kf * 3.6;
+            let rr = 3.0 + kf * 1.7;
+            let col = rgb(0x6a5a52).mix(rgb(0xff7a2a), (1.0 - kf / 8.0) * 0.5);
+            p.circle(x + (kf * 0.7).sin() * 4.0, yy, rr, col.alpha(0.5 - kf * 0.04));
+        }
+        for _ in 0..12 {
+            p.circle(x + rng.between(-4.0, 4.0), base - h - rng.between(0.0, 22.0), rng.between(0.5, 1.0), rgb(0xffb347).alpha(rng.between(0.5, 1.0)));
+        }
+    } else {
+        for k in 0..4 {
+            p.circle(x + (k as f32 * 0.8).sin() * 3.0, base - h - 3.0 - k as f32 * 3.0, 3.0 + k as f32 * 1.2, rgb(0x6a6a72).alpha(0.4 - k as f32 * 0.06));
+        }
+    }
+}
+
+/// A long-necked sauropod as a dark silhouette: a deep body, four legs, a long neck to a small head, and a tapering tail.
+fn sauropod(p: &Painter, x: f32, base: f32, s: f32, col: Color) {
+    let e = |cx: f32, cy: f32, rx: f32, ry: f32| -> Vec<(f32, f32)> {
+        (0..20).map(|i| (cx + rx * (i as f32 / 20.0 * std::f32::consts::TAU).cos(), cy + ry * (i as f32 / 20.0 * std::f32::consts::TAU).sin())).collect()
+    };
+    for dx in [-8.0, -4.0, 4.0, 8.0] {
+        p.fill(rect(x + dx * s - 1.0 * s, base - 6.0 * s, 2.0 * s, 6.0 * s), 0.0, col);
+    }
+    p.contours(&[e(x, base - 8.0 * s, 11.0 * s, 5.5 * s)], rect(0.0, 0.0, 0.0, 0.0), col);
+    // Tail sweeping down to the right.
+    poly(p, &[(x + 9.0 * s, base - 9.0 * s), (x + 26.0 * s, base - 2.0 * s), (x + 26.0 * s, base - 0.6 * s), (x + 8.0 * s, base - 6.0 * s)], col);
+    // Neck rising to the left, and a small head.
+    poly(p, &[(x - 9.0 * s, base - 9.0 * s), (x - 16.0 * s, base - 22.0 * s), (x - 14.0 * s, base - 22.5 * s), (x - 6.0 * s, base - 10.0 * s)], col);
+    p.contours(&[e(x - 15.5 * s, base - 23.0 * s, 2.6 * s, 1.8 * s)], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// A dinosaur world at dusk: a red sky and low sun, ranges of hazy hills, volcanoes (one erupting with an ash plume), the silhouettes of
+/// sauropods grazing and pterosaurs overhead, and a dense jungle of tree ferns and cycads along the foot. The moving dinosaurs are added
+/// by the stage.
+fn dino(p: &Painter) {
+    let a = p.area();
+    let base = a.h;
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0x5a2016)), (0.5, rgb(0xb0441e)), (1.0, rgb(0xf4a84a))], false);
+    let (sx, sy) = (a.w * 0.7, base - a.h * 0.46);
+    p.circle(sx, sy, 15.0, rgb(0xffd98a).alpha(0.3));
+    p.circle(sx, sy, 8.5, rgb(0xffeab0));
+    let mut rng = Rng(0xd1_0a);
+    // Two ranges of hazy hills, the far one paler.
+    for (col, amp, yb) in [(rgb(0x8a3a24).alpha(0.5), 5.0f32, 0.42f32), (rgb(0x5a2418).alpha(0.8), 9.0, 0.26)] {
+        let y0 = base - a.h * yb;
+        let mut pts: Vec<(f32, f32)> = (0..=(a.w / 7.0) as usize).map(|i| (i as f32 * 7.0, y0 - amp * ((i as f32 * 0.06).sin() * 0.6 + (i as f32 * 0.17).sin() * 0.4 + 1.0) / 2.0)).collect();
+        pts.push((a.w, base));
+        pts.push((0.0, base));
+        poly(p, &pts, col);
+    }
+    // Volcanoes: the widest one erupts.
+    let vs = volcanoes(a.w);
+    let big = vs.iter().cloned().fold(0.0f32, f32::max);
+    for (i, x) in vs.iter().enumerate() {
+        let w = 22.0 + (i % 3) as f32 * 6.0;
+        volcano(p, &mut rng, *x, base, w, 26.0 + (i % 2) as f32 * 8.0, (*x - big).abs() < 1.0);
+    }
+    // Pterosaurs far off: small open Vs.
+    for _ in 0..(a.w / 180.0) as usize + 1 {
+        let (x, y) = (rng.between(0.0, a.w), rng.between(3.0, a.h * 0.4));
+        p.fill_gradient(rect(x - 3.5, y, 3.5, 0.7), 0.0, &[(0.0, rgb(0x2a1810).alpha(0.0)), (1.0, rgb(0x2a1810).alpha(0.7))], true);
+        p.fill_gradient(rect(x, y, 3.5, 0.7), 0.0, &[(0.0, rgb(0x2a1810).alpha(0.7)), (1.0, rgb(0x2a1810).alpha(0.0))], true);
+    }
+    // Sauropods grazing in the mid-ground.
+    if a.w > 180.0 {
+        sauropod(p, a.w * 0.26, base - 1.0, 0.8, rgb(0x2a1710).alpha(0.85));
+    }
+    if a.w > 90.0 {
+        sauropod(p, a.w * 0.56, base - 1.0, 1.0, rgb(0x20120c));
+    }
+    // The jungle along the foot: cycads and tree ferns, close together, dark against the fire.
+    let mut x = 4.0;
+    let mut n = 0;
+    while x < a.w - 4.0 {
+        match n % 3 {
+            0 => treefern(p, x, base, rng.between(18.0, 28.0), rgb(0x173a20), rgb(0x2f7d3f)),
+            1 => cycad(p, x, base, rng.between(10.0, 16.0), rgb(0x1c4426)),
+            _ => {
+                for k in -3..=3 {
+                    frond(p, x, base, x + k as f32 * 2.2, base - rng.between(6.0, 11.0), 1.2, rgb(0x214d2a));
+                }
+            }
+        }
+        x += rng.between(10.0, 20.0);
+        n += 1;
+    }
+    p.fill(rect(0.0, base - 1.4, a.w, 1.4), 0.0, rgb(0x10220f));
+}
+
 /// The scene of a place over the whole width.
 pub fn scene(p: &Painter, place: Place) {
     let a = p.area();
@@ -623,29 +765,7 @@ pub fn scene(p: &Painter, place: Place) {
                 }
             }
         }
-        Place::Dino => {
-            haze(p, rgb(0xf2a86a), rgb(0xe8703a).alpha(0.3));
-            let ridge: Vec<(f32, f32)> = (0..=(a.w / 8.0) as usize).map(|i| (i as f32 * 8.0, base - 8.0 - 8.0 * ((i as f32 * 0.05).sin() * 0.5 + (i as f32 * 0.17).sin() * 0.5 + 1.0) / 2.0)).collect();
-            let mut pts = ridge;
-            pts.push((a.w, base));
-            pts.push((0.0, base));
-            poly(p, &pts, rgb(0x7a5a4a).alpha(0.8));
-            for x in volcanoes(a.w) {
-                poly(p, &[(x - 34.0, base), (x - 5.0, base - 30.0), (x + 5.0, base - 30.0), (x + 34.0, base)], rgb(0x4a3a32));
-                poly(p, &[(x - 5.0, base - 30.0), (x + 5.0, base - 30.0), (x + 3.0, base - 27.0), (x - 3.0, base - 27.0)], rgb(0xff6a2a));
-                poly(p, &[(x - 1.0, base - 28.0), (x + 1.5, base - 28.0), (x + 5.0, base - 6.0), (x + 2.0, base - 6.0)], rgb(0xe8452f).alpha(0.8));
-                for (dx, dy, r) in [(-2.0, 34.0, 4.0), (3.0, 38.0, 5.0)] {
-                    p.circle(x + dx, base - dy, r, rgb(0x6a6a72).alpha(0.5));
-                }
-                // Palms and ferns at the foot.
-                for dx in [46.0, 62.0] {
-                    p.fill(rect(x + dx - 0.7, base - 12.0, 1.4, 12.0), 0.0, rgb(0x5a3a22));
-                    for lean in [-7.0, -3.5, 0.0, 3.5, 7.0] {
-                        poly(p, &[(x + dx, base - 12.0), (x + dx + lean, base - 13.0 + lean.abs() * 0.5), (x + dx + lean * 1.3, base - 10.0 + lean.abs() * 0.4), (x + dx, base - 11.0)], rgb(0x2f7d4f));
-                    }
-                }
-            }
-        }
+        Place::Dino => dino(p),
         Place::LacLong => {
             haze(p, rgb(0xcdeef0), rgb(0x9fd8e0).alpha(0.35));
             islands(p, a.w, base, 0x2a11, rgb(0x7fb2b6).alpha(0.7), rgb(0x3f7f86));
