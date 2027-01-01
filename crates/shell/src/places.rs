@@ -342,6 +342,126 @@ fn cyber(p: &Painter) {
     p.fill_gradient(rect(0.0, base - 3.0, a.w, 3.0), 0.0, &[(0.0, rgb(0x4fd6ff).alpha(0.0)), (1.0, rgb(0x4fd6ff).alpha(0.22))], false);
 }
 
+/// A flat ellipse outline, for a planet's ring or a faint orbit.
+fn orbit(p: &Painter, x: f32, y: f32, rx: f32, ry: f32, col: Color) {
+    let ring: Vec<(f32, f32)> = (0..40).map(|i| (x + rx * (i as f32 / 40.0 * std::f32::consts::TAU).cos(), y + ry * (i as f32 / 40.0 * std::f32::consts::TAU).sin())).collect();
+    p.contours(&[ring], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// One world in the sky. `style` picks what it is: a ringed gas giant, a cratered moon, a cloudy marble, or a banded red planet. Each has a
+/// soft glow, a lit side and a shadowed limb so it reads as a sphere, not a disc.
+fn orb(p: &Painter, rng: &mut Rng, x: f32, y: f32, r: f32, body: Color, style: usize) {
+    p.circle(x, y, r * 1.18, body.alpha(0.12));
+    if style == 0 {
+        // The ring behind the planet: a filled ellipse with an oval hole.
+        let (rx, ry) = (r * 2.0, r * 0.62);
+        let outer: Vec<(f32, f32)> = (0..44).map(|i| (x + rx * (i as f32 / 44.0 * std::f32::consts::TAU).cos(), y + ry * (i as f32 / 44.0 * std::f32::consts::TAU).sin())).collect();
+        let inner: Vec<(f32, f32)> = (0..44).map(|i| (x + rx * 0.66 * (i as f32 / 44.0 * std::f32::consts::TAU).cos(), y + ry * 0.66 * (i as f32 / 44.0 * std::f32::consts::TAU).sin())).collect();
+        p.contours(&[outer, inner], rect(0.0, 0.0, 0.0, 0.0), rgb(0xf0d6a0).alpha(0.7));
+    }
+    p.circle(x, y, r, body);
+    p.circle(x - r * 0.24, y - r * 0.22, r * 0.82, body.mix(Color::WHITE, 0.16));
+    p.circle(x + r * 0.5, y + r * 0.22, r * 0.78, rgb(0x060418).alpha(0.28));
+    match style {
+        0 => {
+            // Bands across the gas giant, and the thin front edge of the ring crossing its foot.
+            for k in -2..=2 {
+                let yy = y + k as f32 * r * 0.32;
+                let half = (r * r - (yy - y) * (yy - y)).max(0.0).sqrt();
+                p.fill(rect(x - half, yy - 0.7, half * 2.0, 1.4), 0.0, body.mix(if k % 2 == 0 { Color::WHITE } else { Color::BLACK }, 0.14));
+            }
+        }
+        1 => {
+            for _ in 0..(r * 0.9) as usize {
+                let (cx, cy, cr) = (x + rng.between(-r * 0.7, r * 0.7), y + rng.between(-r * 0.7, r * 0.7), rng.between(0.8, r * 0.18));
+                if (cx - x).hypot(cy - y) < r - cr {
+                    p.circle(cx, cy, cr, body.mix(Color::BLACK, 0.2));
+                    p.circle(cx - cr * 0.2, cy - cr * 0.2, cr * 0.7, body.mix(Color::WHITE, 0.12));
+                }
+            }
+        }
+        2 => {
+            for _ in 0..(r * 0.8) as usize {
+                let (cx, cy, cr) = (x + rng.between(-r * 0.7, r * 0.7), y + rng.between(-r * 0.6, r * 0.6), rng.between(1.2, r * 0.4));
+                if (cx - x).hypot(cy - y) < r - 1.0 {
+                    orbit(p, cx, cy, cr, cr * 0.6, if rng.next() < 0.5 { rgb(0x4f8f5a) } else { rgb(0xe8f0ff).alpha(0.7) });
+                }
+            }
+        }
+        _ => {
+            for k in -2..=2 {
+                let yy = y + k as f32 * r * 0.3;
+                let half = (r * r - (yy - y) * (yy - y)).max(0.0).sqrt();
+                p.fill(rect(x - half, yy - 0.6, half * 2.0, 1.2), 0.0, body.mix(Color::BLACK, 0.16));
+            }
+        }
+    }
+}
+
+/// Deep space: a nebula, a thick field of stars with a few bright crosses, a scatter of distinct worlds, and the grey regolith of a moon
+/// in the foreground with craters and a small flag. Rockets and shooting stars are added and moved by the stage.
+fn space(p: &Painter) {
+    let a = p.area();
+    let base = a.h;
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0x0a0922)), (0.6, rgb(0x141033)), (1.0, rgb(0x2a1e4a))], false);
+    let mut rng = Rng(0x5ace_1234);
+    // Clouds of dust, laid over one another in a few colours.
+    for (col, n) in [(rgb(0x5a3ea8), 3usize), (rgb(0x2a5ad0), 3), (rgb(0xa83a8a), 2)] {
+        for _ in 0..n {
+            let (x, y, r) = (rng.between(0.0, a.w), rng.between(2.0, base * 0.7), rng.between(26.0, 70.0));
+            for k in 0..3 {
+                p.circle(x + k as f32 * 3.0, y, r * (1.0 - 0.3 * k as f32), col.alpha(0.05 + 0.02 * k as f32));
+            }
+        }
+    }
+    // Stars of different sizes and warmth.
+    for _ in 0..(a.w * base / 20.0) as usize {
+        let (x, y, rr) = (rng.between(0.0, a.w), rng.between(0.0, base - 2.0), rng.between(0.3, 1.0));
+        let warm = rng.next();
+        let c = if warm < 0.25 {
+            rgb(0xffd9a8)
+        } else if warm < 0.5 {
+            rgb(0xb8d0ff)
+        } else {
+            Color::WHITE
+        };
+        p.circle(x, y, rr, c.alpha(rng.between(0.25, 0.95)));
+    }
+    // A few bright stars with four points.
+    for _ in 0..(a.w / 150.0) as usize + 1 {
+        let (x, y) = (rng.between(8.0, a.w - 8.0), rng.between(4.0, base * 0.6));
+        p.circle(x, y, 3.0, rgb(0xbfe0ff).alpha(0.12));
+        p.circle(x, y, 1.0, Color::WHITE);
+        p.fill(rect(x - 5.0, y - 0.3, 10.0, 0.6), 0.0, Color::WHITE.alpha(0.5));
+        p.fill(rect(x - 0.3, y - 5.0, 0.6, 10.0), 0.0, Color::WHITE.alpha(0.5));
+    }
+    // A scatter of distinct worlds, their positions and sizes spread across the width.
+    let worlds = [(0.7, 24.0, rgb(0xe0905a), 0usize), (0.28, 16.0, rgb(0xc86a5a), 3), (0.5, 9.0, rgb(0xcfd3dc), 1), (0.12, 11.0, rgb(0x4f8fd6), 2), (0.9, 13.0, rgb(0xd0a84a), 0)];
+    for (frac, r, body, style) in worlds {
+        let x = a.w * frac;
+        if x - r * 2.0 > -20.0 && x + r * 2.0 < a.w + 20.0 {
+            let y = base * 0.42 + rng.between(-6.0, 4.0);
+            orb(p, &mut rng, x, y, r, body, style);
+        }
+    }
+    // The regolith in front: a low grey ridge, craters, stones, and a small red flag with a star.
+    let surf = base - 2.0;
+    let mut pts: Vec<(f32, f32)> = (0..=(a.w / 6.0) as usize).map(|i| (i as f32 * 6.0, surf - 2.0 * ((i as f32 * 0.9).sin() + (i as f32 * 0.31).sin()).abs())).collect();
+    pts.push((a.w, base));
+    pts.push((0.0, base));
+    poly(p, &pts, rgb(0x2a2e44));
+    p.fill(rect(0.0, surf - 0.4, a.w, 0.6), 0.0, rgb(0x4a5068).alpha(0.5));
+    for _ in 0..(a.w / 40.0) as usize {
+        let (cx, cr) = (rng.between(0.0, a.w), rng.between(2.0, 6.0));
+        orbit(p, cx, base - 1.0, cr, cr * 0.4, rgb(0x14162a));
+        orbit(p, cx, base - 1.2, cr, cr * 0.4, rgb(0x525a78).alpha(0.6));
+    }
+    let fx = a.w * 0.5;
+    p.fill(rect(fx - 0.3, base - 9.0, 0.6, 8.0), 0.0, rgb(0xcfd3dc));
+    p.fill(rect(fx + 0.3, base - 9.0, 5.0, 3.4), 0.0, rgb(0xd9232d));
+    p.circle(fx + 2.8, base - 7.3, 1.0, rgb(0xffdd00));
+}
+
 /// The scene of a place over the whole width.
 pub fn scene(p: &Painter, place: Place) {
     let a = p.area();
@@ -476,38 +596,7 @@ pub fn scene(p: &Painter, place: Place) {
             }
         }
         Place::Cyberpunk => cyber(p),
-        Place::Space => {
-            haze(p, rgb(0x1a1f4a), rgb(0x3a2a6a).alpha(0.35));
-            // A ringed planet and a smaller one, half under the edge, and a moon with craters.
-            let planet = |p: &Painter, x: f32, y: f32, r: f32, col: Color| {
-                p.circle(x, y, r, col);
-                for k in 1..4 {
-                    let yy = y - r + r * 0.5 * k as f32;
-                    let half = (r * r - (yy - y) * (yy - y)).max(0.0).sqrt();
-                    p.fill(rect(x - half, yy, half * 2.0, 1.4), 0.0, col.mix(Color::BLACK, 0.18));
-                }
-            };
-            let mut x = 120.0;
-            let mut k = 0;
-            while x < a.w {
-                planet(p, x, base + 8.0, 30.0, rgb(0xe0905a));
-                let ring = |rx: f32, ry: f32| -> Vec<(f32, f32)> {
-                    (0..28).map(|i| (x + rx * (i as f32 / 28.0 * std::f32::consts::TAU).cos(), base - 6.0 + ry * (i as f32 / 28.0 * std::f32::consts::TAU).sin())).collect()
-                };
-                p.contours(&[ring(44.0, 7.0), ring(35.0, 4.5)], rect(0.0, 0.0, 0.0, 0.0), rgb(0xf4d9a0).alpha(0.75));
-                planet(p, x + 250.0, base + 10.0, 17.0, rgb(0x4f8fd6));
-                p.circle(x + 330.0, base - 18.0, 5.0, rgb(0xcfd3dc));
-                p.circle(x + 328.0, base - 19.0, 1.0, rgb(0xa9adb8));
-                p.circle(x + 332.0, base - 16.5, 0.8, rgb(0xa9adb8));
-                x += 560.0 + (k % 2) as f32 * 80.0;
-                k += 1;
-            }
-            // The dark rocks of a moon along the bottom.
-            let mut pts: Vec<(f32, f32)> = (0..=(a.w / 6.0) as usize).map(|i| (i as f32 * 6.0, base - 2.0 - 2.0 * ((i as f32 * 0.9).sin() + (i as f32 * 0.31).sin()).abs())).collect();
-            pts.push((a.w, base));
-            pts.push((0.0, base));
-            poly(p, &pts, rgb(0x2a2e44));
-        }
+        Place::Space => space(p),
         Place::Empire => {
             haze(p, rgb(0xf3c58a), rgb(0xf3a76a).alpha(0.3));
             let hills: Vec<(f32, f32)> = (0..=(a.w / 8.0) as usize).map(|i| (i as f32 * 8.0, base - 9.0 - 6.0 * ((i as f32 * 0.07).sin() * 0.6 + (i as f32 * 0.19).sin() * 0.4 + 1.0) / 2.0)).collect();
