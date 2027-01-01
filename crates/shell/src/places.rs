@@ -142,6 +142,206 @@ fn sails(p: &Painter, x: f32, base: f32, k: f32, col: Color) {
     }
 }
 
+/// A panel of neon signage: a dark face inside a glowing frame, with rows of little bright bars for text that cannot be read, in one of
+/// the neon colours.
+fn billboard(p: &Painter, rng: &mut Rng, x: f32, y: f32, w: f32, h: f32, c: Color) {
+    p.fill(rect(x - 1.6, y - 1.6, w + 3.2, h + 3.2), 0.0, c.alpha(0.1));
+    p.fill(rect(x - 0.6, y - 0.6, w + 1.2, h + 1.2), 0.0, rgb(0x0a0618));
+    p.fill(rect(x, y, w, h), 0.0, c.alpha(0.16));
+    p.stroke(rect(x, y, w, h), 0.4, 0.6, c.alpha(0.9));
+    let rows = ((h / 2.4) as usize).max(1);
+    for r in 0..rows {
+        let (mut tx, ty) = (x + 1.2, y + 1.2 + r as f32 * 2.4);
+        while tx < x + w - 1.2 {
+            let dw = rng.between(0.9, 2.8);
+            if rng.next() < 0.78 {
+                p.fill(rect(tx, ty, dw, 1.0), 0.0, c.alpha(rng.between(0.6, 1.0)));
+            }
+            tx += dw + rng.between(0.7, 1.3);
+        }
+    }
+}
+
+/// One tower of the neon city. The far layers are only lit silhouettes; the near one gets a window grid, a roof line, corner strips, a
+/// setback, an antenna and now and then a billboard, all in a neon colour.
+#[allow(clippy::too_many_arguments)]
+fn tower(p: &Painter, rng: &mut Rng, x: f32, w: f32, h: f32, base: f32, col: Color, neon: &[Color; 4], near: bool) {
+    let top = base - h;
+    p.fill(rect(x, top, w, h), 0.0, col);
+    p.fill(rect(x, top, 0.8, h), 0.0, col.mix(Color::WHITE, 0.12));
+    let c = neon[(rng.next() * 4.0) as usize % 4];
+    if !near {
+        // Far: a dim roof line and a scatter of cold window dots, low in contrast so depth reads.
+        p.fill(rect(x, top, w, 0.7), 0.0, c.alpha(0.4));
+        for _ in 0..(w * h / 14.0) as usize {
+            p.fill(rect(x + rng.between(1.0, w - 1.0), top + rng.between(1.0, h - 1.0), 1.0, 1.2), 0.0, c.alpha(rng.between(0.12, 0.4)));
+        }
+        return;
+    }
+    // A setback block on the roof of the wider towers.
+    let mut roof = top;
+    if rng.next() < 0.6 && w > 12.0 {
+        let (w2, h2) = (w * rng.between(0.4, 0.68), rng.between(4.0, 9.0));
+        let x2 = x + (w - w2) / 2.0;
+        p.fill(rect(x2, top - h2, w2, h2), 0.0, col);
+        p.fill(rect(x2, top - h2, w2, 0.7), 0.0, c.alpha(0.9));
+        p.fill(rect(x2, top - h2, w2, 2.0), 0.0, c.alpha(0.16));
+        roof = top - h2;
+    }
+    // The window grid, on and off, neon and a few warm.
+    let (cols, rows) = (((w - 2.0) / 2.2) as usize, ((h - 2.0) / 2.6) as usize);
+    for r in 0..rows {
+        for cc in 0..cols {
+            if rng.next() < 0.5 {
+                let wc = if rng.next() < 0.4 { c } else { rgb(0xffb86a) };
+                p.fill(rect(x + 1.3 + cc as f32 * 2.2, top + 1.6 + r as f32 * 2.6, 1.3, 1.6), 0.0, wc.alpha(rng.between(0.4, 0.95)));
+            }
+        }
+    }
+    // The roof line and its glow, a lit corner strip, and sometimes an antenna with a bright tip.
+    p.fill(rect(x, top, w, 0.8), 0.0, c.alpha(0.95));
+    p.fill(rect(x, top, w, 2.0), 0.0, c.alpha(0.16));
+    if rng.next() < 0.5 {
+        p.fill(rect(x + 0.3, top, 0.7, h), 0.0, c.alpha(0.6));
+    }
+    if rng.next() < 0.5 {
+        let (ax, ah) = (x + w * rng.between(0.3, 0.7), rng.between(5.0, 10.0));
+        p.fill(rect(ax - 0.3, roof - ah, 0.6, ah), 0.0, col.mix(Color::WHITE, 0.2));
+        p.circle(ax, roof - ah, 2.4, c.alpha(0.3));
+        p.circle(ax, roof - ah, 1.0, c);
+    }
+    // A vertical sign down one side, or a billboard on the face.
+    if rng.next() < 0.4 {
+        let sx = if rng.next() < 0.5 { x + 0.8 } else { x + w - 2.0 };
+        let (sy, sh) = (top + rng.between(3.0, 7.0), rng.between(6.0, h.min(16.0)));
+        billboard(p, rng, sx, sy, 1.6, sh, c);
+    } else if rng.next() < 0.5 && w > 11.0 {
+        let (bx, by) = (x + rng.between(1.0, 2.5), top + rng.between(3.0, 8.0));
+        let (bw, bh) = (w * rng.between(0.5, 0.78), rng.between(5.0, 9.0));
+        let bc = neon[(rng.next() * 4.0) as usize % 4];
+        billboard(p, rng, bx, by, bw, bh, bc);
+    }
+}
+
+/// A ring of neon seen edge-on, flat like a halo around a tower.
+fn neon_ring(p: &Painter, x: f32, y: f32, rx: f32, c: Color) {
+    let ring: Vec<(f32, f32)> = (0..22).map(|i| (x + rx * (i as f32 / 22.0 * std::f32::consts::TAU).cos(), y + rx * 0.32 * (i as f32 / 22.0 * std::f32::consts::TAU).sin())).collect();
+    p.contours(&[ring], rect(0.0, 0.0, 0.0, 0.0), c.alpha(0.85));
+    p.fill(rect(x - rx, y - 0.7, rx * 2.0, 1.4), 0.0, c.alpha(0.22));
+}
+
+/// A slender needle tower that reaches near the top of the scene: a tapered shaft, two halo rings, a lit spine and a beacon.
+fn needle(p: &Painter, x: f32, base: f32, h: f32, c: Color) {
+    let col = rgb(0x0d0820);
+    poly(p, &[(x - 2.6, base), (x + 2.6, base), (x + 0.8, base - h * 0.72), (x - 0.8, base - h * 0.72)], col);
+    p.fill(rect(x - 0.9, base - h, 1.8, h * 0.3), 0.0, col);
+    p.fill(rect(x - 0.4, base - h * 0.72, 0.8, h * 0.72), 0.0, c.alpha(0.5));
+    neon_ring(p, x, base - h * 0.66, 5.4, c);
+    neon_ring(p, x, base - h * 0.8, 3.4, c);
+    p.circle(x, base - h, 2.8, c.alpha(0.3));
+    p.circle(x, base - h, 1.1, c);
+}
+
+/// A stepped pyramid tower: a wide base narrowing upward, each tier with a neon rim and a band of windows, an apex beacon.
+fn ziggurat(p: &Painter, rng: &mut Rng, x: f32, base: f32, w: f32, h: f32, c: Color) {
+    let col = rgb(0x0d0820);
+    let steps = 5;
+    let sh = h / steps as f32;
+    for s in 0..steps {
+        let sw = w * (1.0 - 0.16 * s as f32);
+        let y = base - sh * (s as f32 + 1.0);
+        p.fill(rect(x - sw / 2.0, y, sw, sh + 0.4), 0.0, col);
+        p.fill(rect(x - sw / 2.0, y, sw, 0.8), 0.0, c.alpha(0.9));
+        p.fill(rect(x - sw / 2.0, y, sw, 2.0), 0.0, c.alpha(0.14));
+        let cells = ((sw - 1.0) / 2.2) as usize;
+        for k in 0..cells {
+            if rng.next() < 0.5 {
+                p.fill(rect(x - sw / 2.0 + 1.0 + k as f32 * 2.2, y + 1.4, 1.2, sh - 2.2), 0.0, rgb(0xffb86a).alpha(rng.between(0.4, 0.9)));
+            }
+        }
+    }
+    p.circle(x, base - sh * steps as f32 - 0.5, 2.4, c.alpha(0.3));
+    p.circle(x, base - sh * steps as f32 - 0.5, 1.0, c);
+}
+
+/// Two towers with a lit skybridge between them high up, and a big glowing sign on the bridge.
+fn skybridge(p: &Painter, rng: &mut Rng, x: f32, base: f32, c: Color) {
+    let col = rgb(0x0d0820);
+    for dx in [-13.0f32, 13.0] {
+        let h = 34.0 + dx.signum() * 2.0;
+        p.fill(rect(x + dx - 5.0, base - h, 10.0, h), 0.0, col);
+        p.fill(rect(x + dx - 5.0, base - h, 10.0, 0.8), 0.0, c.alpha(0.9));
+        p.fill(rect(x + dx - 5.0, base - h, 0.7, h), 0.0, c.alpha(0.5));
+        for r in 0..((h - 2.0) / 2.6) as usize {
+            for k in 0..3 {
+                if rng.next() < 0.5 {
+                    p.fill(rect(x + dx - 3.6 + k as f32 * 2.4, base - h + 2.0 + r as f32 * 2.6, 1.3, 1.6), 0.0, if rng.next() < 0.5 { c } else { rgb(0xffb86a) }.alpha(rng.between(0.4, 0.9)));
+                }
+            }
+        }
+    }
+    let by = base - 25.0;
+    p.fill(rect(x - 13.0, by, 26.0, 3.4), 0.0, col);
+    p.fill(rect(x - 13.0, by + 3.4, 26.0, 0.7), 0.0, c.alpha(0.8));
+    let mut dx = x - 11.0;
+    while dx < x + 11.0 {
+        p.fill(rect(dx, by + 1.0, 1.0, 1.4), 0.0, c.alpha(rng.between(0.4, 0.9)));
+        dx += 2.4;
+    }
+    billboard(p, rng, x - 6.0, by - 9.0, 12.0, 7.0, rgb(0xff4fa0));
+}
+
+/// The neon city at night: a smog-pink sky, a low moon and a giant faint hologram, a skyline whose height rolls in districts so it is
+/// never an even row, a few signature towers that break the silhouette, billboards, beams, and the glow of the street at the foot. The
+/// flying cars and blinking signs are added and moved by the stage.
+fn cyber(p: &Painter) {
+    let a = p.area();
+    let base = a.h;
+    let neon = [rgb(0x4fd6ff), rgb(0xff4fa0), rgb(0xffe14f), rgb(0x9a4fff)];
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0x2a1150)), (0.6, rgb(0x5a1e6a)), (1.0, rgb(0xff3a9a).alpha(0.55))], false);
+    // A low moon, off to one side, with a soft halo; and a giant faint ring hologram near the middle.
+    let mx = a.w * 0.16;
+    p.circle(mx, base - a.h * 0.72, 16.0, rgb(0xffb8d0).alpha(0.16));
+    p.circle(mx, base - a.h * 0.72, 9.0, rgb(0xffe0ec));
+    p.circle(mx + 3.0, base - a.h * 0.72 - 2.0, 2.4, rgb(0xf2c6d8).alpha(0.6));
+    for rr in [30.0f32, 22.0] {
+        let y = base - a.h * 0.55;
+        let ring: Vec<(f32, f32)> = (0..30).map(|i| (a.w * 0.5 + rr * (i as f32 / 30.0 * std::f32::consts::TAU).cos(), y + rr * (i as f32 / 30.0 * std::f32::consts::TAU).sin())).collect();
+        p.contours(&[ring], rect(0.0, 0.0, 0.0, 0.0), rgb(0x4fd6ff).alpha(0.06));
+    }
+    for (at, col) in [(0.3, neon[0]), (0.52, neon[2]), (0.72, neon[1])] {
+        let bx = a.w * at;
+        poly(p, &[(bx, base), (bx - 6.0, base - a.h), (bx + 10.0, base - a.h)], col.alpha(0.05));
+    }
+    // District envelope: two slow waves so the skyline rises and falls in clusters rather than standing in an even row.
+    let env = |x: f32| (0.58 + 0.3 * (x * 0.009).sin() + 0.16 * (x * 0.023 + 2.0).sin()).clamp(0.32, 1.06);
+    for (seed, lo, hi, col, near) in [(0x51a1u32, 9.0, 26.0, rgb(0x2a1e58), false), (0x77c3, 14.0, 34.0, rgb(0x1a1140), false), (0xc4b3, 12.0, 40.0, rgb(0x0e0922), true)] {
+        let mut rng = Rng(seed);
+        let mut x = rng.between(-6.0, 4.0);
+        while x < a.w + 6.0 {
+            // Widths vary: mostly slim, a few broad; a rare spike shoots to full height.
+            let w = if rng.next() < 0.15 { rng.between(20.0, 28.0) } else { rng.between(7.0, 17.0) };
+            let spike = if rng.next() < 0.1 { 1.3 } else { 1.0 };
+            let h = (rng.between(lo, hi) * env(x) * spike).min(a.h - 1.0);
+            tower(p, &mut rng, x, w, h, base, col, &neon, near);
+            x += w + rng.between(0.5, 4.0);
+        }
+    }
+    // The signatures, spaced across, each only where it fits: they stand taller and odder than the towers around them.
+    let mut rng = Rng(0x5164);
+    if a.w > 200.0 {
+        ziggurat(p, &mut rng, a.w * 0.42, base, 26.0, 30.0, neon[3]);
+    }
+    if a.w > 140.0 {
+        needle(p, a.w * 0.83, base, (a.h - 1.0).min(44.0), neon[0]);
+    }
+    if a.w > 320.0 {
+        skybridge(p, &mut rng, a.w * 0.62, base, neon[1]);
+    }
+    p.fill_gradient(rect(0.0, base - 7.0, a.w, 7.0), 0.0, &[(0.0, rgb(0xff4fa0).alpha(0.0)), (1.0, rgb(0xff4fa0).alpha(0.24))], false);
+    p.fill_gradient(rect(0.0, base - 3.0, a.w, 3.0), 0.0, &[(0.0, rgb(0x4fd6ff).alpha(0.0)), (1.0, rgb(0x4fd6ff).alpha(0.22))], false);
+}
+
 /// The scene of a place over the whole width.
 pub fn scene(p: &Painter, place: Place) {
     let a = p.area();
@@ -275,24 +475,7 @@ pub fn scene(p: &Painter, place: Place) {
                 x += 460.0;
             }
         }
-        Place::Cyberpunk => {
-            haze(p, rgb(0x6a2a9a), rgb(0xff3a9a).alpha(0.28));
-            skyline(p, 0xc4b3, 12.0, 34.0, rgb(0x15102a));
-            // Neon along the roof and one wall of every block, and now and then a holographic panel.
-            let mut rng = Rng(0xce57);
-            for (x, w, h) in blocks(a.w, 0xc4b3, 12.0, 34.0) {
-                let c = if rng.next() < 0.5 { rgb(0x4fd6ff) } else { rgb(0xff4fa0) };
-                p.fill(rect(x, base - h, w, 0.8), 0.0, c.alpha(0.9));
-                p.fill(rect(x, base - h, 0.6, h), 0.0, c.alpha(0.45));
-                if rng.next() < 0.22 && w > 8.0 {
-                    p.fill(rect(x + 1.5, base - h + 3.0, w - 3.0, 5.0), 0.0, c.alpha(0.22));
-                    p.stroke(rect(x + 1.5, base - h + 3.0, w - 3.0, 5.0), 0.0, 0.6, c.alpha(0.8));
-                }
-                if rng.next() < 0.15 {
-                    p.fill(rect(x + w / 2.0 - 0.3, base - h - 6.0, 0.6, 6.0), 0.0, c.alpha(0.8));
-                }
-            }
-        }
+        Place::Cyberpunk => cyber(p),
         Place::Space => {
             haze(p, rgb(0x1a1f4a), rgb(0x3a2a6a).alpha(0.35));
             // A ringed planet and a smaller one, half under the edge, and a moon with craters.
