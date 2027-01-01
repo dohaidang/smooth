@@ -260,12 +260,17 @@ impl Stage {
             }
             Kind::Tet => {
                 s.still(top, |p| skin::tet(p))?;
-                // Petals of peach blossom fall from the top, swinging a little.
-                for i in 0..((units(area.w) / 45.0) as usize).min(40) {
-                    let col = if i % 3 == 0 { rgb(0xffe3ea) } else { rgb(0xff9db8) };
+                // Petals of peach (pink) and apricot (yellow mai) blossom fall from the top, swinging in the wind.
+                for i in 0..((units(area.w) / 38.0) as usize).min(52) {
+                    let col = match i % 5 {
+                        0 => rgb(0xffe3ea),
+                        1 | 2 => rgb(0xff9db8),
+                        3 => rgb(0xffe88a),
+                        _ => rgb(0xf3c21e),
+                    };
                     let x = left + rng.between(0.02, 0.98) * area.w;
                     let sp = Spec { size: (4.0, 5.0), along: (top - 6.0 * scale, area.y - 4.0 * scale), across: x, speed: 1.0, rest: rng.next(), shy: false, vertical: true };
-                    let extra = Extra { period: Some(rng.between(5.5, 9.5)), fade: Some(0.95), sway: 10.0 * scale, ..Default::default() };
+                    let extra = Extra { period: Some(rng.between(5.0, 9.5)), fade: Some(0.95), sway: rng.between(11.0, 16.0) * scale, ..Default::default() };
                     s.add_with(sp, extra, &mut rng, move |p| skin::petal(p, col))?;
                 }
             }

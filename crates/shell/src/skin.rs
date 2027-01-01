@@ -2395,38 +2395,197 @@ pub fn lanterns(width: f32) -> Vec<f32> {
     (0..).map(|i| 80.0 + i as f32 * 170.0).take_while(|x| *x < width - 40.0).collect()
 }
 
-/// Peach blossom, and red lanterns hanging from the top with gold at the ends.
+/// A tapering limb, wide at one end and narrow at the other.
+#[allow(clippy::too_many_arguments)]
+fn limb(p: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, w0: f32, w1: f32, col: Color) {
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let len = dx.hypot(dy).max(0.001);
+    let (nx, ny) = (-dy / len, dx / len);
+    p.contours(&[vec![(x0 + nx * w0, y0 + ny * w0), (x1 + nx * w1, y1 + ny * w1), (x1 - nx * w1, y1 - ny * w1), (x0 - nx * w0, y0 - ny * w0)]], rect(0.0, 0.0, 0.0, 0.0), col);
+}
+
+/// A blossom of five round petals, a heart and a few stamens, with one bright petal to the light; or a bud with a green calyx. Peach is pink
+/// (`mai` false), apricot is yellow (`mai` true).
+fn blossom(p: &Painter, x: f32, y: f32, r: f32, open: bool, mai: bool) {
+    use std::f32::consts::TAU;
+    let (petal, bright, heart, stamen) = if mai { (rgb(0xf3c21e), rgb(0xffe88a), rgb(0xb5651d), rgb(0x8a3a10)) } else { (rgb(0xff9db8), rgb(0xffc7d6), rgb(0xffd36b), rgb(0xb3121a)) };
+    if !open {
+        p.circle(x, y, r * 0.6, petal.mix(rgb(0xff6a8a), 0.3));
+        p.circle(x, y + r * 0.5, r * 0.3, rgb(0x5a8a3a));
+        return;
+    }
+    for k in 0..5 {
+        let t = k as f32 / 5.0 * TAU;
+        p.circle(x + t.cos() * r * 0.72, y + t.sin() * r * 0.72, r * 0.52, petal);
+        p.circle(x + t.cos() * r * 0.72 - r * 0.12, y + t.sin() * r * 0.72 - r * 0.12, r * 0.3, bright.alpha(0.8));
+    }
+    p.circle(x, y, r * 0.44, heart);
+    for k in 0..5 {
+        let t = k as f32 / 5.0 * TAU + 0.3;
+        p.circle(x + t.cos() * r * 0.34, y + t.sin() * r * 0.34, r * 0.08, stamen);
+    }
+}
+
+/// A firework burst: a ring of trails radiating from a bright core, fading outward, with a gleam at each tip.
+fn firework(p: &Painter, x: f32, y: f32, r: f32, col: Color) {
+    use std::f32::consts::TAU;
+    p.circle(x, y, r * 1.05, col.alpha(0.07));
+    let n = 18;
+    for k in 0..n {
+        let t = k as f32 / n as f32 * TAU;
+        for s in 1..6 {
+            let f = s as f32 / 6.0;
+            p.circle(x + t.cos() * r * f, y + t.sin() * r * f, (1.0 - f) * 0.9 + 0.3, col.alpha(0.9 - f * 0.6));
+        }
+        p.circle(x + t.cos() * r, y + t.sin() * r, 1.1, col.mix(Color::WHITE, 0.5));
+    }
+    p.circle(x, y, 1.8, rgb(0xfff2c8));
+    for k in 0..6 {
+        let t = k as f32 / 6.0 * TAU + 0.4;
+        p.circle(x + t.cos() * r * 0.5, y + t.sin() * r * 0.5 + r * 0.5, 0.7, col.alpha(0.5));
+    }
+}
+
+/// A branch of peach blossom that forks again and again, thinner each time, carrying blossoms and buds, with a spray of them at every tip.
+#[allow(clippy::too_many_arguments)]
+fn peach(p: &Painter, rng: &mut Rng, x: f32, y: f32, ang: f32, len: f32, th: f32, depth: u32, mai: bool) {
+    let (ex, ey) = (x + ang.cos() * len, y + ang.sin() * len);
+    limb(p, x, y, ex, ey, th, th * 0.6, rgb(0x4a2a1a));
+    limb(p, x, y, ex, ey, th * 0.4, th * 0.2, rgb(0x6a4028));
+    // Blossoms run along the limb, a little off to each side, so the branch is flowered rather than bare.
+    for t in [0.3, 0.55, 0.8] {
+        if rng.next() < 0.8 {
+            let (bx, by) = (x + ang.cos() * len * t - ang.sin() * rng.between(-2.0, 2.0), y + ang.sin() * len * t + ang.cos() * rng.between(-2.0, 2.0));
+            let (r, open) = (rng.between(1.7, 2.6), rng.next() < 0.72);
+            blossom(p, bx, by, r, open, mai);
+        }
+    }
+    if depth == 0 || len < 7.0 {
+        for _ in 0..6 {
+            let (dx, dy, r) = (rng.between(-3.0, 3.0), rng.between(-3.0, 3.0), rng.between(1.6, 2.6));
+            let open = rng.next() < 0.72;
+            blossom(p, ex + dx, ey + dy, r, open, mai);
+        }
+        return;
+    }
+    let n = 2 + (rng.next() < 0.45) as u32;
+    for _ in 0..n {
+        let na = ang + rng.between(-0.95, 0.95);
+        let nl = len * rng.between(0.52, 0.76);
+        peach(p, rng, ex, ey, na, nl, th * 0.66, depth - 1, mai);
+    }
+    let r = rng.between(1.8, 2.4);
+    blossom(p, ex, ey, r, true, mai);
+}
+
+/// A red lucky-money envelope on a short string: a gold top band, a shaded spine and a gold coin.
+fn lixi(p: &Painter, x: f32, top: f32, drop: f32) {
+    let (red, gold) = (rgb(0xd9232d), rgb(0xe8c15a));
+    p.fill(rect(x - 0.2, top, 0.4, drop), 0.0, gold.alpha(0.8));
+    p.fill(rect(x - 2.6, top + drop, 5.2, 7.2), 0.6, red);
+    p.fill(rect(x - 2.6, top + drop, 0.8, 7.2), 0.0, rgb(0xb3121a));
+    p.fill(rect(x - 2.6, top + drop, 5.2, 1.6), 0.0, gold);
+    p.circle(x, top + drop + 4.6, 1.4, gold);
+    p.fill(rect(x - 0.5, top + drop + 3.8, 1.0, 1.6), 0.0, rgb(0xb3121a));
+}
+
+/// A banh chung: a square cake of glutinous rice wrapped in a green leaf, tied across both ways with pale lat, a red label in the middle.
+fn banh_chung(p: &Painter, x: f32, base: f32, s: f32) {
+    let leaf = rgb(0x3a6b2a);
+    p.fill(rect(x - 5.2 * s, base + 0.6 * s, 10.4 * s, 1.0 * s), 0.0, rgb(0x14240f).alpha(0.4));
+    p.fill(rect(x - 5.0 * s, base - 10.0 * s, 10.0 * s, 10.0 * s), 0.6, leaf);
+    p.fill(rect(x - 5.0 * s, base - 10.0 * s, 10.0 * s, 1.4 * s), 0.0, leaf.mix(Color::WHITE, 0.18));
+    p.fill(rect(x - 5.0 * s, base - 2.2 * s, 10.0 * s, 2.2 * s), 0.0, leaf.mix(Color::BLACK, 0.28));
+    for dx in [-2.3f32, 2.3] {
+        p.fill(rect(x + dx * s - 0.5 * s, base - 10.0 * s, 1.0 * s, 10.0 * s), 0.0, rgb(0xd9c98a));
+        p.fill(rect(x + dx * s + 0.3 * s, base - 10.0 * s, 0.3 * s, 10.0 * s), 0.0, rgb(0xb5a36a));
+    }
+    for dy in [-2.3f32, 2.3] {
+        p.fill(rect(x - 5.0 * s, base - 5.0 * s + dy * s - 0.5 * s, 10.0 * s, 1.0 * s), 0.0, rgb(0xd9c98a));
+    }
+    p.fill(rect(x - 1.7 * s, base - 6.7 * s, 3.4 * s, 3.4 * s), 0.4 * s, rgb(0xd9232d));
+    p.circle(x, base - 5.0 * s, 0.9 * s, rgb(0xe8c15a));
+}
+
+/// A couplet banner: a slim red scroll with a gold edge and a column of gold marks for the characters.
+fn couplet(p: &Painter, x: f32, top: f32, h: f32) {
+    let gold = rgb(0xe8c15a);
+    p.fill(rect(x - 2.6, top - 1.0, 5.2, 1.2), 0.0, rgb(0x8a1410));
+    p.fill(rect(x - 3.0, top, 6.0, h), 0.6, rgb(0xd9232d));
+    p.fill(rect(x - 3.0, top, 0.7, h), 0.0, gold.alpha(0.8));
+    p.fill(rect(x + 2.3, top, 0.7, h), 0.0, gold.alpha(0.8));
+    let mut y = top + 3.0;
+    while y < top + h - 2.0 {
+        p.fill(rect(x - 1.4, y, 2.8, 2.4), 0.3, gold.alpha(0.85));
+        y += 5.0;
+    }
+}
+
+/// Peach blossom framing the scene from the top corners, red lanterns on a string, and a pair of couplet banners.
 pub fn tet(p: &Painter) {
     let a = p.area();
     p.fill_gradient(a, 0.0, &[(0.0, rgb(0xff6a5a).alpha(0.0)), (1.0, rgb(0xff8a5a).alpha(0.22))], false);
     let mut rng = Rng(0x0007_e724);
-    let mut x = 40.0;
-    while x < a.w {
-        let k = rng.between(0.8, 1.2);
-        let base = a.h;
-        let wood = rgb(0x4a2a1a);
-        p.contours(&[vec![(x - 1.6 * k, base), (x + 0.4 * k, base - 14.0 * k), (x + 1.6 * k, base - 14.0 * k), (x + 1.2 * k, base)]], rect(0.0, 0.0, 0.0, 0.0), wood);
-        for dir in [-1.0, 1.0] {
-            let (ex, ey) = (x + dir * 10.0 * k, base - 22.0 * k);
-            p.contours(&[vec![(x, base - 10.0 * k), (ex, ey), (ex, ey - 1.0), (x + dir * 0.8, base - 11.5 * k)]], rect(0.0, 0.0, 0.0, 0.0), wood);
-            for (t, r) in [(0.45, 2.0), (0.75, 2.4), (1.0, 2.6)] {
-                let (fx, fy) = (x + dir * 10.0 * k * t, base - (10.0 + 12.0 * t) * k);
-                p.circle(fx, fy, r * k, rgb(0xff9db8).alpha(0.95));
-                p.circle(fx, fy, r * k * 0.4, rgb(0xffd36b));
-            }
-        }
-        p.circle(x, base - 15.0 * k, 2.8 * k, rgb(0xffb3c7));
-        x += rng.between(230.0, 330.0);
+    // Fireworks high in the sky, a few across the width, in festive colours.
+    let cols = [rgb(0xffd23a), rgb(0xff5a7a), rgb(0x5ad6ff), rgb(0xff9a3a), rgb(0xffffff)];
+    let mut fx = a.w * 0.14;
+    let mut fi = 0;
+    while fx < a.w - 20.0 {
+        firework(p, fx, a.h * (0.2 + 0.12 * (fi % 3) as f32), a.h * (0.2 + 0.05 * (fi % 2) as f32), cols[fi % cols.len()]);
+        fx += rng.between(200.0, 320.0);
+        fi += 1;
+    }
+    if a.w > 260.0 {
+        couplet(p, 22.0, 3.0, a.h * 0.62);
+        couplet(p, a.w - 22.0, 3.0, a.h * 0.62);
     }
     for x in lanterns(a.w) {
         let gold = rgb(0xe8c15a);
         p.fill(rect(x - 0.4, 0.0, 0.8, 5.0), 0.0, gold.alpha(0.9));
-        p.fill(rect(x - 3.0, 5.0, 6.0, 1.5), 0.0, gold);
+        p.circle(x, 13.0, 11.0, rgb(0xff8a3a).alpha(0.12));
+        p.fill(rect(x - 3.2, 5.0, 6.4, 1.6), 0.0, gold);
         p.fill(rect(x - 6.0, 6.5, 12.0, 13.0), 6.0, rgb(0xd9232d));
-        p.fill(rect(x - 1.0, 6.5, 2.0, 13.0), 1.0, rgb(0xb3121a));
-        p.fill(rect(x - 3.0, 19.5, 6.0, 1.5), 0.0, gold);
-        p.fill(rect(x - 0.4, 21.0, 0.8, 8.0), 0.0, gold.alpha(0.9));
-        p.circle(x, 29.5, 1.3, gold);
+        p.fill(rect(x - 5.2, 7.2, 2.0, 11.6), 2.0, rgb(0xff6a5a).alpha(0.6));
+        for rib in [-3.0, 0.0, 3.0] {
+            p.fill(rect(x + rib - 0.3, 6.5, 0.6, 13.0), 0.0, rgb(0x8a1410).alpha(0.6));
+        }
+        p.fill(rect(x - 3.2, 19.0, 6.4, 1.6), 0.0, gold);
+        p.fill(rect(x - 0.4, 20.6, 0.8, 4.0), 0.0, gold.alpha(0.9));
+        for t in [-1.2, 0.0, 1.2] {
+            p.fill(rect(x + t - 0.2, 24.0, 0.4, 5.0), 0.0, rgb(0xd9232d));
+        }
+        p.circle(x, 24.0, 1.1, gold);
+    }
+    // Peach (pink) frames one corner, apricot (yellow mai) the other; the sprigs between alternate the two.
+    let reach = (a.w * 0.15).clamp(34.0, 100.0);
+    peach(p, &mut rng, -4.0, 1.0, 0.5, reach, 3.4, 4, false);
+    peach(p, &mut rng, a.w + 4.0, 1.0, std::f32::consts::PI - 0.5, reach, 3.4, 4, true);
+    // Smaller flowering sprigs hang from the top across the width, so on a wide bar the blossom is everywhere, not only in the corners.
+    let mut sx = 150.0;
+    let mut i = 0;
+    while sx < a.w - 40.0 {
+        let ang = std::f32::consts::FRAC_PI_2 + if i % 2 == 0 { 0.5 } else { -0.5 };
+        peach(p, &mut rng, sx, -3.0, ang, reach * 0.4, 2.1, 2, i % 2 == 0);
+        sx += rng.between(170.0, 250.0);
+        i += 1;
+    }
+    for _ in 0..(a.w / 80.0) as usize {
+        let (bx, by, r) = (rng.between(0.0, a.w), rng.between(4.0, a.h - 6.0), rng.between(1.2, 2.0));
+        let (open, mai) = (rng.next() < 0.6, rng.next() < 0.5);
+        blossom(p, bx, by, r, open, mai);
+    }
+    // Lucky-money envelopes hanging from the top, between the lanterns.
+    let mut lx = 165.0;
+    while lx < a.w - 30.0 {
+        lixi(p, lx, 2.0, rng.between(4.0, 9.0));
+        lx += rng.between(150.0, 230.0);
+    }
+    // A small stack of banh chung standing at each bottom corner.
+    if a.w > 140.0 {
+        for cx in [34.0, a.w - 34.0] {
+            banh_chung(p, cx, a.h, 1.0);
+            banh_chung(p, cx, a.h - 9.5, 0.78);
+        }
     }
 }
 
