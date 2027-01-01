@@ -32,6 +32,7 @@ body off, the cards go with the skin.
 | `core/themes.rs` | the data, the palettes, and the tests that every palette is readable and every theme is listed once |
 | `shell/skin.rs` | what is painted: the body of the bar (one painter for each material, scene ground, place and period, in `Pattern`), the still scenes, the pixel art |
 | `shell/places.rs` | the places, worlds and history: the scene of each, what passes in front of it, the rain and the lights that blink |
+| `shell/hanoi.rs` | Hanoi alone: a low frieze of small landmarks, trees, houses and people along the whole width, and a dragon above it, over a jade body; its scene is a little higher than the others |
 | `shell/stage.rs` | what moves: it is given the hour, the pointer, whether music plays and whether it may move at all |
 | `shell/pet.rs`, `core/pet.rs` | the pet: what it is seen as, and what it does next, decided from numbers alone and tested |
 | `shell/overlay.rs` | puts the body, the scene, the stage and the pet on the band of glass of each screen |
@@ -59,13 +60,13 @@ bottom edge only.
 ## Where the pictures come from
 
 All of it is drawn in code, with the painter of this program, for this program: the patterns, the buildings, the animals, the vehicles, the pixel
-art (written out as rows of characters in `skin.rs`), the cat. No picture, font, sound or piece of code was taken from another program, and nothing
-is downloaded. The subjects (a drum, a bridge, a tower, a battle) are history, places and common things; the names of the themes are those. If a
-picture is ever taken from somewhere else, its author and licence belong in this table before it is used.
+art (written out as rows of characters in `skin.rs`), the cat, and the frieze of Hanoi (`hanoi.rs`). No picture, font, sound or piece of code was
+taken from another program, and nothing is downloaded. The subjects (a drum, a bridge, a tower, a battle) are history, places and common things;
+the names of the themes are those. If a picture is ever taken from somewhere else, its author and licence belong in this table before it is used.
 
 | What | Source | Licence |
 |---|---|---|
-| Every theme, scene, vehicle, animal, pattern and the pet | drawn in code for Smooth (`skin.rs`, `places.rs`, `pet.rs`) | GPL-3.0, as the program |
+| Every theme, scene, vehicle, animal, pattern and the pet | drawn in code for Smooth (`skin.rs`, `places.rs`, `hanoi.rs`, `pet.rs`) | GPL-3.0, as the program |
 | Ideas of what a dock theme can be (materials, cards, scenes) | seen in the screenshots and descriptions of [Dock Studio](https://github.com/kiichingo/dock-studio) | not copied: the repository has no licence, so nothing of it was taken, no code, no image, no colour table |
 | Pixel art | rows of characters in `skin.rs`, drawn for Smooth | GPL-3.0 |
 | Names of places, people and periods | the names themselves, in plain use | not a work |
@@ -78,7 +79,6 @@ every body, the readability of the text at both ends of it, the names, the pet's
 measurable processor time over a bar without one, and going through all 44 themes twice in a row (config rewritten every two seconds) leaves the
 program with the memory it began with and the same number of handles; the pictures of a look that was left are given back five seconds after the
 last change.
-
 Not yet looked at on a real bar: the cards and bodies in the live overlay (only the render path was seen), the glass of Windows behind the *Simple
 backgrounds*, the movement itself (only still pictures were seen), sleep and wake, a program in full screen, several screens with
 different scalings at the same time, and the docks at the top and the sides, where scenes are not drawn at all.

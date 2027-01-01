@@ -310,7 +310,7 @@ pub const THEMES: &[ThemeSpec] = &[
     ThemeSpec {
         id: ThemeId::Hanoi,
         name: "Hanoi",
-        description: "The Turtle Tower in the rain, willows and a red bridge",
+        description: "Hanoi in miniature, landmarks along a jade lake",
         group: PLACES,
         fill: Fill::Solid,
         radius: 1.0,
@@ -678,9 +678,9 @@ impl ThemeId {
                 p.rim = (Color::WHITE.alpha(0.32), Color::WHITE.alpha(0.1));
             }
             Self::Hanoi => {
-                p.solid = rgb(0x143C3B);
-                p.tint = (rgb(0x204C45), rgb(0x143C3B));
-                p.rim = (rgb(0xD6DDAD).alpha(0.22), rgb(0xD6DDAD).alpha(0.07));
+                p.solid = rgb(0x204A3D);
+                p.tint = (rgb(0x386853), rgb(0x204A3D));
+                p.rim = (rgb(0xE1E8C2).alpha(0.36), rgb(0xC3D49C).alpha(0.14));
             }
             Self::Saigon => {
                 p.solid = rgb(0x1A1D2B);
@@ -818,7 +818,7 @@ impl ThemeId {
             Self::Sweater => 0x7A1A24,
             Self::OldTown => 0x55322C,
             Self::RiceField => 0x336E3E,
-            Self::Hanoi => 0x2C5A58,
+            Self::Hanoi => 0x386C59,
             Self::Saigon => 0x2E3340,
             Self::HoiAn => 0x69461F,
             Self::HaLong => 0x16627C,

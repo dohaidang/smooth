@@ -605,7 +605,7 @@ fn eiffel(p: &Painter, x: f32, base: f32) {
 // ----- what passes ---------------------------------------------------------------------------------------------
 
 pub fn rainy(place: Place) -> bool {
-    matches!(place, Place::Hanoi | Place::London | Place::Cyberpunk)
+    matches!(place, Place::London | Place::Cyberpunk)
 }
 
 /// A streak of rain, 1×8, faint at the top and clear at the bottom.
@@ -636,8 +636,8 @@ const fn flying(size: (f32, f32), speed: f32, spacing: f32, height: f32, draw: f
 /// What passes in front of a place: one or more kinds, each at its own height and speed.
 pub fn vehicles(place: Place) -> Vec<Vehicle> {
     match place {
-        // The composition is water, not a road: no motorbikes. What passes along its edge is a cyclo and a couple on foot.
-        Place::Hanoi => vec![on_ground((26.0, 15.0), 9.0, 720.0, crate::hanoi::cyclo_pass), on_ground((18.0, 15.0), 4.0, 460.0, crate::hanoi::strollers)],
+        // The illustrated waterfront is not a continuous road for procedural vehicles.
+        Place::Hanoi => vec![],
         Place::Saigon => vec![on_ground((14.0, 11.0), 30.0, 360.0, moto)],
         Place::HoiAn => vec![on_ground((22.0, 7.0), 8.0, 600.0, sampan)],
         Place::HaLong => vec![on_ground((24.0, 22.0), 6.0, 1100.0, junk)],
@@ -692,7 +692,7 @@ pub fn lights(place: Place, width: f32) -> Vec<(f32, f32, Color)> {
         Place::AuLac => castles(width).into_iter().map(|x| (x, SCENE - 34.0, rgb(0xffb347))).collect(),
         Place::QuangTrung => castles(width).into_iter().flat_map(|x| [-44.0, 44.0].map(|dx| (x + dx, SCENE - 30.0, rgb(0xffb347)))).collect(),
         Place::TrieuNguyen => castles(width).into_iter().flat_map(|x| [-30.0, 30.0].map(|dx| (x + dx, SCENE - 13.0, rgb(0xff5a4a)))).collect(),
-        Place::Hanoi => crate::hanoi::lanterns(width).into_iter().map(|(x, y)| (x, y, rgb(0xffb04a))).collect(),
+        Place::Hanoi => vec![],
         Place::HaLong | Place::London | Place::TrongDong | Place::ThanhGiong | Place::HaiBaTrung | Place::BachDang | Place::ThangLong | Place::ChamPa => vec![],
     }
 }

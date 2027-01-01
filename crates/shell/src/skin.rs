@@ -36,7 +36,7 @@ pub enum Pattern {
     Counter,
     /// A railway bed.
     Ballast,
-    /// A lake in the rain under a stone coping.
+    /// The jade water and ivory rim under the Hanoi waterfront illustration (`hanoi.rs`).
     Lake,
     /// A bay of green water.
     Bay,
@@ -181,7 +181,7 @@ pub fn named(name: &str) -> Option<Skin> {
 /// The body under a place: a material that goes with it, in colours that the scene stands out against.
 fn place_skin(place: Place) -> Skin {
     let (body, pattern, tone) = match place {
-        Place::Hanoi => ((rgb(0x356a68), rgb(0x244a48)), Pattern::Lake, rgb(0xcdeff0).alpha(0.18)),
+        Place::Hanoi => ((rgb(0x4b8b72), rgb(0x244e43)), Pattern::Lake, rgb(0xe1ead0).alpha(0.4)),
         Place::Saigon => ((rgb(0x363c4d), rgb(0x262a37)), Pattern::Street(Street::Saigon), rgb(0xffffff)),
         Place::HoiAn => ((rgb(0x7a5630), rgb(0x553a1e)), Pattern::Canal, rgb(0x2a170a)),
         Place::HaLong => ((rgb(0x1b7590), rgb(0x124f68)), Pattern::Bay, rgb(0xdff8ff).alpha(0.18)),
@@ -263,7 +263,7 @@ pub fn body(p: &Painter, s: &Skin) {
         Pattern::Nebula => return nebula(p, &a, &mut rng),
         Pattern::Rampart => return rampart(p, &a, &mut rng),
         Pattern::Magma => return magma(p, &a, &mut rng),
-        Pattern::Lake => return lake(p, &a, &mut rng),
+        Pattern::Lake => return crate::hanoi::body(p),
         Pattern::Bay => return bay(p, &a, &mut rng),
         Pattern::Canal => return canal(p, &a, &mut rng),
         Pattern::Zinc => return zinc(p, &a, &mut rng),
@@ -1215,44 +1215,6 @@ fn smear(p: &Painter, x: f32, w: f32, h: f32, col: Color, rng: &mut Rng) {
         p.fill(rect(x - len / 2.0, y, len, 0.8), 0.0, col.alpha(0.5 * (1.0 - y / h)));
         y += rng.between(3.0, 6.0);
     }
-}
-
-/// The lake of the Returned Sword: jade water under a stone coping, rain making rings on it, willow leaves floating and the red of lanterns
-/// lying on it.
-fn lake(p: &Painter, a: &Rect, rng: &mut Rng) {
-    shade(p, *a, rgb(0x3c7774), rgb(0x143f3e));
-    let mut y = 12.0;
-    while y < a.h {
-        let n = (a.w / 30.0) as usize + 2;
-        let ph = rng.between(0.0, 6.0);
-        let line: Vec<f32> = (0..n).map(|i| 0.5 + 0.3 * (i as f32 * 0.7 + ph).sin()).collect();
-        p.chart(rect(0.0, y - 2.0, a.w, 4.0), &line, 0.7, rgb(0xcdeff0).alpha(0.1), false);
-        y += 9.0;
-    }
-    for _ in 0..(a.w / 120.0) as usize + 1 {
-        smear(p, rng.between(0.0, a.w), rng.between(4.0, 9.0), a.h, rgb(0xd8342a), rng);
-    }
-    for _ in 0..(a.w * a.h / 1100.0) as usize {
-        let (x, y, r) = (rng.between(0.0, a.w), rng.between(10.0, a.h - 2.0), rng.between(2.0, 7.0));
-        ring(p, x, y, r, r * 0.4, 0.6, Color::WHITE.alpha(0.3));
-        ring(p, x, y, r * 0.55, r * 0.22, 0.5, Color::WHITE.alpha(0.2));
-    }
-    for _ in 0..(a.w / 60.0) as usize {
-        let (x, y, rot) = (rng.between(0.0, a.w), rng.between(12.0, a.h - 3.0), rng.between(-0.6, 0.6));
-        blob(p, x, y, 4.0, 0.9, rot, rgb(0x9fbf4a).alpha(0.85));
-        pen(p, (x - 3.5, y), (x + 3.5, y), 0.3, rgb(0x4a6a20));
-    }
-    shade(p, rect(0.0, 0.0, a.w, 9.0), rgb(0x2c2a28), rgb(0x45423c));
-    let mut x = 0.0;
-    while x < a.w {
-        let w = rng.between(18.0, 36.0);
-        p.fill(rect(x + 0.5, 0.0, w - 1.0, 3.0), 0.0, rgb(0x9b9788).mix(rgb(0x6f6b5e), rng.next()));
-        p.fill(rect(x + 0.5, 0.0, w - 1.0, 0.8), 0.0, Color::WHITE.alpha(0.3));
-        x += w;
-    }
-    p.fill(rect(0.0, 3.0, a.w, 1.0), 0.0, Color::BLACK.alpha(0.5));
-    shade(p, rect(0.0, 9.0, a.w, 8.0), Color::BLACK.alpha(0.3), Color::BLACK.alpha(0.0));
-    shade(p, rect(0.0, a.h - 5.0, a.w, 5.0), Color::BLACK.alpha(0.0), Color::BLACK.alpha(0.3));
 }
 
 /// The bay: green water with short wavelets in chevrons, foam in lines, and the dark reflections of the islands.
