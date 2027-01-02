@@ -366,9 +366,9 @@ impl Stage {
             Kind::Train => {
                 s.still(top, |p| skin::rail_scene(p))?;
                 // One train, as long as the dock lets it be, crossing from end to end.
-                let carriages = ((units(area.w) * 0.4 / 38.0) as usize).clamp(3, 14);
-                let len = 32.0 + 38.0 * carriages as f32;
-                let sp = Spec { size: (len, 14.0), along: (left - len * scale, right), across: area.y - 14.0 * scale, speed: 55.0 * scale, rest: 0.35, shy: false, vertical: false };
+                let carriages = ((units(area.w) * 0.4 / 40.0) as usize).clamp(3, 14);
+                let len = 34.0 + 40.0 * carriages as f32;
+                let sp = Spec { size: (len, 18.0), along: (left - len * scale, right), across: area.y - 18.0 * scale, speed: 55.0 * scale, rest: 0.35, shy: false, vertical: false };
                 s.add(sp, &mut rng, |p| skin::train(p))?;
             }
             Kind::Speakers => {

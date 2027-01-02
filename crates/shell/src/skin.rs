@@ -2767,46 +2767,154 @@ pub fn steam(p: &Painter) {
 }
 
 /// Hills, the sea of the coast far off, and the rails the train runs on.
-pub fn rail_scene(p: &Painter) {
-    let a = p.area();
-    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xbfe0ff).alpha(0.0)), (1.0, rgb(0xbfe0ff).alpha(0.3))], false);
-    hills(p, &a, rgb(0x5d7aa0), 17.0, 12.0, 0.006, 0.9);
-    hills(p, &a, rgb(0x3f7a5a), 6.0, 5.0, 0.016, 2.2);
-    p.fill(rect(0.0, a.h - 1.2, a.w, 1.2), 0.0, rgb(0x2a2a2a).alpha(0.85));
-    let mut x = 2.0;
-    while x < a.w {
-        p.fill(rect(x, a.h - 2.6, 3.0, 1.4), 0.0, rgb(0x4a3a2a).alpha(0.8));
-        x += 7.0;
+/// A coconut palm: a leaning trunk with rings and a crown of arching fronds.
+fn palm(p: &Painter, x: f32, base: f32, h: f32) {
+    let lean = h * 0.16;
+    for k in 0..(h / 2.0) as usize {
+        let t = k as f32 / (h / 2.0);
+        p.fill(rect(x + lean * t * t - 0.7, base - h * t, 1.4, 1.6), 0.0, rgb(0x6a4a2e).mix(rgb(0x8a6a44), (k % 2) as f32));
+    }
+    let (cx, cy) = (x + lean, base - h);
+    for k in 0..7 {
+        let ang = std::f32::consts::PI * (0.12 + 0.76 * k as f32 / 6.0);
+        let (ex, ey) = (cx - ang.cos() * h * 0.5, cy - ang.sin() * h * 0.38);
+        let col = rgb(0x2f7d3f).mix(rgb(0x5aa85a), (k % 2) as f32 * 0.4);
+        p.contours(&[vec![(cx, cy - 0.6), (ex, ey), (ex + 0.6, ey + 2.6), (cx, cy + 1.0)]], rect(0.0, 0.0, 0.0, 0.0), col);
+    }
+    p.circle(cx - 1.4, cy + 1.2, 0.9, rgb(0x6a4a2e));
+    p.circle(cx + 1.2, cy + 1.6, 0.9, rgb(0x6a4a2e));
+}
+
+/// A telegraph pole beside the line, with a crossarm, insulators and a wire that sags to the next.
+fn pole(p: &Painter, x: f32, base: f32, h: f32, wire_to: f32) {
+    p.fill(rect(x - 0.4, base - h, 0.8, h), 0.0, rgb(0x3a2e24));
+    p.fill(rect(x - 3.0, base - h + 1.0, 6.0, 0.8), 0.0, rgb(0x3a2e24));
+    for dx in [-2.4, 2.4] {
+        p.fill(rect(x + dx - 0.3, base - h - 0.4, 0.6, 1.2), 0.0, rgb(0x2a2018));
+    }
+    let span = (wire_to - x).max(1.0);
+    let mut px = x;
+    while px < wire_to {
+        let t0 = (px - x) / span;
+        let t1 = ((px + 4.0).min(wire_to) - x) / span;
+        let sag = |t: f32| base - h + 0.6 + 3.0 * (t - t * t);
+        p.contours(&[vec![(px, sag(t0)), (px + 4.0, sag(t1)), (px + 4.0, sag(t1) + 0.3), (px, sag(t0) + 0.3)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0x2a2018).alpha(0.7));
+        px += 4.0;
     }
 }
 
-/// A train, 14 high, going to the right: a locomotive of 32 and as many carriages of 38 as the width has room for.
+/// A country railway station: a cream hall with a tiled roof, a lit sign, a door and windows, and a short platform.
+fn station(p: &Painter, x: f32, base: f32) {
+    p.fill(rect(x - 16.0, base - 4.0, 34.0, 4.0), 0.0, rgb(0xb8ac90));
+    p.fill(rect(x - 14.0, base - 16.0, 28.0, 12.0), 0.0, rgb(0xf0e0b8));
+    p.fill(rect(x - 14.0, base - 16.0, 28.0, 1.4), 0.0, rgb(0xfff2d0));
+    p.fill(rect(x - 14.0, base - 5.0, 28.0, 1.2), 0.0, rgb(0xcab58a));
+    p.contours(&[vec![(x - 17.0, base - 16.0), (x + 17.0, base - 16.0), (x + 13.0, base - 21.0), (x - 13.0, base - 21.0)]], rect(0.0, 0.0, 0.0, 0.0), rgb(0xb5442f));
+    p.fill(rect(x - 17.0, base - 16.0, 34.0, 1.0), 0.0, rgb(0xd9684a));
+    p.fill(rect(x - 6.0, base - 14.5, 12.0, 2.6), 0.4, rgb(0x2a6a7a));
+    p.fill(rect(x - 3.0, base - 11.0, 6.0, 7.0), 0.0, rgb(0x6a3a2a));
+    for dx in [-10.0, 8.0] {
+        p.fill(rect(x + dx, base - 11.0, 4.0, 4.0), 0.4, rgb(0xaedfff));
+        p.fill(rect(x + dx + 1.8, base - 11.0, 0.4, 4.0), 0.0, rgb(0x6a3a2a));
+    }
+}
+
+/// The countryside the Reunification train runs through: hazy mountains, rice paddies stepping down to the line, coconut palms, telegraph
+/// poles with wires, a little station, and the ballasted track with two steel rails at the foot.
+pub fn rail_scene(p: &Painter) {
+    let a = p.area();
+    let base = a.h;
+    p.fill_gradient(a, 0.0, &[(0.0, rgb(0xdceeff)), (0.55, rgb(0xcfe6f0)), (1.0, rgb(0xe8dcc0))], false);
+    let mut rng = Rng(0x7a11_0c0d);
+    hills(p, &a, rgb(0x8aa8c4), 20.0, 12.0, 0.005, 0.9);
+    hills(p, &a, rgb(0x5d8a78), 12.0, 8.0, 0.011, 2.2);
+    for (yf, col) in [(base - 20.0, rgb(0x7bbf5e)), (base - 15.0, rgb(0x68ae4e)), (base - 10.0, rgb(0x569a40))] {
+        p.fill(rect(0.0, yf, a.w, 5.4), 0.0, col);
+        p.fill(rect(0.0, yf, a.w, 0.8), 0.0, rgb(0xd8e8a0));
+        for _ in 0..(a.w / 26.0) as usize {
+            p.fill(rect(rng.between(0.0, a.w), yf + rng.between(1.5, 4.5), rng.between(3.0, 9.0), 0.6), 0.0, rgb(0xeafbff).alpha(0.4));
+        }
+    }
+    for _ in 0..(a.w / 180.0) as usize + 1 {
+        palm(p, rng.between(0.0, a.w), base - 9.0, rng.between(14.0, 20.0));
+    }
+    let gap = (a.w / (a.w / 90.0).floor().max(1.0)).max(40.0);
+    let mut px = gap * 0.4;
+    while px < a.w {
+        pole(p, px, base - 5.5, 12.0, px + gap);
+        px += gap;
+    }
+    if a.w > 260.0 {
+        station(p, a.w * 0.8, base - 5.5);
+    }
+    p.fill(rect(0.0, base - 5.5, a.w, 5.5), 0.0, rgb(0x7a6a50));
+    p.fill(rect(0.0, base - 5.5, a.w, 0.8), 0.0, rgb(0x9a8a6c));
+    let mut x = 1.0;
+    while x < a.w {
+        p.fill(rect(x, base - 4.0, 4.0, 4.0), 0.0, rgb(0x4a3422));
+        x += 7.0;
+    }
+    for (y, col) in [(base - 4.0, rgb(0x98a0aa)), (base - 1.4, rgb(0x8a929c))] {
+        p.fill(rect(0.0, y - 0.2, a.w, 1.1), 0.0, rgb(0x20242a).alpha(0.4));
+        p.fill(rect(0.0, y, a.w, 0.9), 0.0, col);
+        p.fill(rect(0.0, y, a.w, 0.35), 0.0, Color::WHITE.alpha(0.5));
+    }
+}
+
+/// The Reunification train, 18 high, going to the right: carriages of 40 in a blue-and-cream livery with passengers at the windows, and a
+/// diesel locomotive of 34 with a red front, a cab, roof fans and headlights.
 pub fn train(p: &Painter) {
     let a = p.area();
-    let carriages = ((a.w - 32.0) / 38.0).max(0.0) as usize;
+    let (body, cream, dark, red) = (rgb(0x2b5fa8), rgb(0xf0e6cc), rgb(0x1a3f72), rgb(0xc0392b));
+    let carriages = ((a.w - 34.0) / 40.0).max(0.0) as usize;
+    let wheels = |p: &Painter, cx: f32, r: f32| {
+        p.circle(cx, 16.2, r, rgb(0x14141a));
+        p.circle(cx, 16.2, r * 0.45, rgb(0x4a4a54));
+        p.circle(cx - r * 0.3, 16.2 - r * 0.3, r * 0.2, rgb(0x8a8a92));
+    };
     for i in 0..carriages {
-        let x = i as f32 * 38.0;
-        p.fill(rect(x + 1.0, 2.0, 36.0, 9.0), 1.2, rgb(0x2b5fa8));
-        p.fill(rect(x + 1.0, 6.4, 36.0, 1.6), 0.0, rgb(0xf2c230));
-        for w in 0..5 {
-            p.fill(rect(x + 4.0 + w as f32 * 6.6, 3.2, 4.2, 2.6), 0.5, rgb(0xcfe8ff));
+        let x = i as f32 * 40.0;
+        p.fill(rect(x + 0.6, 16.6, 39.0, 1.2), 0.0, rgb(0x14141a).alpha(0.3));
+        p.fill(rect(x + 1.0, 3.0, 38.0, 11.2), 1.4, body);
+        p.fill(rect(x + 1.0, 3.0, 38.0, 2.0), 0.0, dark);
+        p.fill(rect(x + 3.0, 2.2, 34.0, 1.2), 1.0, rgb(0x8a98aa));
+        p.fill(rect(x + 1.0, 5.6, 38.0, 4.6), 0.0, cream);
+        for w in 0..6 {
+            let wx = x + 3.6 + w as f32 * 6.1;
+            p.fill(rect(wx, 6.1, 4.6, 3.4), 0.5, rgb(0x26394c));
+            p.fill(rect(wx, 6.1, 4.6, 1.0), 0.0, rgb(0x9fd0ef).alpha(0.7));
+            p.circle(wx + 2.3, 8.4, 1.0, rgb(0xd9a574));
         }
-        p.fill(rect(x + 1.0, 1.4, 36.0, 1.0), 0.0, rgb(0x6c7a89));
-        for wx in [6.0, 11.0, 26.0, 31.0] {
-            p.circle(x + wx, 12.4, 1.6, rgb(0x1c1c1c));
-        }
-        p.fill(rect(x + 37.0, 9.0, 1.4, 0.8), 0.0, rgb(0x1c1c1c));
+        p.fill(rect(x + 1.0, 11.6, 38.0, 1.4), 0.0, red);
+        p.fill(rect(x + 1.0, 13.0, 38.0, 1.6), 0.0, dark);
+        wheels(p, x + 7.0, 1.8);
+        wheels(p, x + 13.0, 1.8);
+        wheels(p, x + 27.0, 1.8);
+        wheels(p, x + 33.0, 1.8);
+        p.fill(rect(x + 38.6, 13.4, 2.0, 1.0), 0.0, rgb(0x2a2a2a));
     }
-    let x = carriages as f32 * 38.0;
-    p.fill(rect(x + 1.0, 4.0, 22.0, 7.0), 1.0, rgb(0xc0392b));
-    p.fill(rect(x + 17.0, 1.2, 9.0, 10.0), 1.0, rgb(0xa8301f));
-    p.fill(rect(x + 18.5, 2.6, 4.5, 3.0), 0.5, rgb(0xcfe8ff));
-    p.fill(rect(x + 5.0, 0.4, 3.0, 4.0), 0.0, rgb(0x2a2a2a));
-    p.circle(x + 5.0, 0.2, 1.8, Color::WHITE.alpha(0.45));
-    p.circle(x + 27.0, 8.0, 1.0, rgb(0xffe27a));
-    for wx in [6.0, 12.0, 19.0, 26.0] {
-        p.circle(x + wx, 12.4, 1.8, rgb(0x1c1c1c));
+    let x = carriages as f32 * 40.0;
+    p.fill(rect(x + 0.6, 16.6, 33.0, 1.2), 0.0, rgb(0x14141a).alpha(0.3));
+    p.fill(rect(x + 1.0, 2.6, 31.0, 11.6), 1.6, body);
+    p.fill(rect(x + 23.0, 2.6, 9.0, 11.6), 1.4, red);
+    p.fill(rect(x + 1.0, 2.6, 31.0, 2.0), 0.0, dark);
+    for fx in [8.0, 16.0] {
+        p.circle(x + fx, 2.4, 1.7, rgb(0x34485c));
+        p.circle(x + fx, 2.4, 0.9, rgb(0x22303e));
     }
+    p.fill(rect(x + 1.0, 6.2, 22.0, 2.6), 0.0, cream);
+    p.fill(rect(x + 24.0, 4.2, 5.2, 3.6), 0.7, rgb(0x26394c));
+    p.fill(rect(x + 24.0, 4.2, 5.2, 1.1), 0.0, rgb(0x9fd0ef).alpha(0.7));
+    p.fill(rect(x + 2.0, 9.6, 20.0, 1.4), 0.0, rgb(0xf2c230));
+    p.circle(x + 30.0, 8.6, 2.4, rgb(0xfff0a0).alpha(0.3));
+    p.circle(x + 30.0, 8.6, 1.2, rgb(0xfff0a0));
+    p.circle(x + 29.6, 11.6, 1.0, rgb(0xfff0a0));
+    p.fill(rect(x + 5.0, 0.8, 2.6, 2.0), 0.0, rgb(0x2a2a2a));
+    p.fill(rect(x + 1.0, 13.2, 31.0, 1.6), 0.0, dark);
+    wheels(p, x + 7.0, 2.0);
+    wheels(p, x + 12.5, 2.0);
+    wheels(p, x + 18.0, 2.0);
+    wheels(p, x + 27.0, 1.8);
 }
 
 /// What stands above the bar in a picture of it: the scene, or what a stage shows when nothing moves. For `--render`.
